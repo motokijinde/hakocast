@@ -10,6 +10,7 @@ HakoCast は、PC に保存した動画を iPhone や iPad で再生するアプ
 | `HakoCast` | iPhone・iPad 用アプリ | Swift |
 | `HakoCastServer` | Mac 用アプリ（HakoCast Server） | Swift |
 | `HakoCastCore` | 動画の管理、変換、配信の共通処理 | C++ |
+| `docs` | サポートページ | HTML |
 
 使用しているライブラリとライセンスは、[third_party](HakoCastCore/third_party/README.md) にあります。
 
