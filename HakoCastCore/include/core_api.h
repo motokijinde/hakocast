@@ -1,0 +1,49 @@
+// Swift から HakoCastCore を使うための唯一の入り口。
+// - 文字列はすべて UTF-8。hc_ 関数が返した char* は hc_free_string で解放する。
+// - どのスレッドから呼んでもよい。hc_create / hc_stop / hc_remove_folder / hc_destroy は完了まで待つため、
+//   メインスレッドから直接呼ばないこと。
+#ifndef HAKOCAST_CORE_API_H
+#define HAKOCAST_CORE_API_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct hc_engine hc_engine;
+
+typedef struct {
+    const char* data_dir;      // DB の保存先（なければ作る）
+    const char* cache_dir;     // 画像・字幕・変換中のファイルの保存先（なければ作る）
+    const char* ffmpeg_path;
+    const char* ffprobe_path;
+} hc_config;
+
+// 失敗時は NULL を返し、error（NULL 可）に理由を入れる。作成すると登録フォルダのスキャンが始まる
+hc_engine* hc_create(const hc_config* config, char** error);
+void hc_destroy(hc_engine* engine);
+
+// 配信を始める。戻り値は実際のポート（指定したポートが使用中なら別のポートになる）、失敗時は -1
+int hc_start(hc_engine* engine, int port);
+void hc_stop(hc_engine* engine);
+
+// 追加したフォルダの ID を返す。失敗時は -1 を返し、error（NULL 可）に表示用の理由を入れる
+int64_t hc_add_folder(hc_engine* engine, const char* path, char** error);
+void hc_remove_folder(hc_engine* engine, int64_t folder_id);
+void hc_rescan(hc_engine* engine, int64_t folder_id);  // 0 ならすべて
+
+// トークンを再発行する。ペアリング済みの端末はすべて再ペアリングが必要になる。失敗時は -1
+int hc_rotate_token(hc_engine* engine);
+
+// 現在の状態を JSON で返す（失敗時は NULL）：
+// {"serving":true,"port":8777,"server_id":"…","token":"…","active_sessions":1,
+//  "folders":[{"id":1,"name":"…","path":"…","online":true,"scanning":false,"video_count":12}]}
+char* hc_status_json(hc_engine* engine);
+
+void hc_free_string(char* s);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

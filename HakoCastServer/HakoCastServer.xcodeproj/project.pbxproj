@@ -1,0 +1,41 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		674F97DF09E403EA06A06EEE = {isa = PBXFileReference; explicitFileType = wrapper.application; path = "HakoCast Server.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		545191BFC13DD6E427B19584 = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
+		5FE0232D56B8212786065E06 = {isa = PBXGroup; children = (545191BFC13DD6E427B19584, D0709B0FF9F0A6E258611FC1, 5B0AF5BE30AEDA2E08F95D21, 41748B14D550C87865718F9D, D4FD0249E646F78A3B0EC25D, 5A9BFE9FA07E733C140BA458, ); sourceTree = "<group>"; };
+		5A9BFE9FA07E733C140BA458 = {isa = PBXGroup; children = (674F97DF09E403EA06A06EEE, ); name = Products; sourceTree = "<group>"; };
+		46279200A16D9A1AFE1C5255 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D08D4B038542F01F66C194C8 = {isa = PBXNativeTarget; buildConfigurationList = 901AE239AD5CE75D58BB9C03; buildPhases = (46279200A16D9A1AFE1C5255, A598EF411C4567440B19BDFA, 91E1D952185E1677A06C7E37, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (545191BFC13DD6E427B19584, D0709B0FF9F0A6E258611FC1, ); name = HakoCastServer; productName = HakoCastServer; productReference = 674F97DF09E403EA06A06EEE; productType = "com.apple.product-type.application"; };
+		8E6E6147EB251B55C8CE76BB = {isa = PBXProject; attributes = {LastUpgradeCheck = 2600; }; buildConfigurationList = ECDAB361D90E0FE6B1D5DA7A; developmentRegion = ja; hasScannedForEncodings = 0; knownRegions = (ja, Base, ); mainGroup = 5FE0232D56B8212786065E06; productRefGroup = 5A9BFE9FA07E733C140BA458; projectDirPath = ""; projectRoot = ""; targets = (D08D4B038542F01F66C194C8, ); };
+		ECDAB361D90E0FE6B1D5DA7A = {isa = XCConfigurationList; buildConfigurations = (97A4DB898DA01DE7B2F8135B, D38732D400DD95181D64ED4A, ); defaultConfigurationName = Release; };
+		901AE239AD5CE75D58BB9C03 = {isa = XCConfigurationList; buildConfigurations = (1A22466AC9D9537054D5F1EC, 4EA07A4A3EF3306CDD4B1759, ); defaultConfigurationName = Release; };
+		97A4DB898DA01DE7B2F8135B = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; ARCHS = arm64; SWIFT_VERSION = 5.0; ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; GCC_OPTIMIZATION_LEVEL = 0; ENABLE_TESTABILITY = YES; DEBUG_INFORMATION_FORMAT = dwarf; }; name = Debug; };
+		D38732D400DD95181D64ED4A = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; ARCHS = arm64; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule; GCC_OPTIMIZATION_LEVEL = s; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; name = Release; };
+		1A22466AC9D9537054D5F1EC = {isa = XCBuildConfiguration; baseConfigurationReference = D4FD0249E646F78A3B0EC25D; buildSettings = {}; name = Debug; };
+		4EA07A4A3EF3306CDD4B1759 = {isa = XCBuildConfiguration; baseConfigurationReference = D4FD0249E646F78A3B0EC25D; buildSettings = {}; name = Release; };
+		D0709B0FF9F0A6E258611FC1 = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (0D99DA64D7E505F07E952C22, ); name = HakoCastCore; path = ../HakoCastCore/src; sourceTree = "<group>"; };
+		0D99DA64D7E505F07E952C22 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (dev_main.cpp, ); target = D08D4B038542F01F66C194C8; };
+		5B0AF5BE30AEDA2E08F95D21 = {isa = PBXGroup; children = (3CA4D88AFE571F0E5C14A378, 89FBE24475687BC1D96B18EE, ); name = Licenses; path = ../HakoCastCore/third_party; sourceTree = "<group>"; };
+		D4FD0249E646F78A3B0EC25D = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+		A598EF411C4567440B19BDFA = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (E9559EFDB3698F70044CEB5C, 6126EC2AF14B6FFB51AB76BB, 2F7A775066F8A1EE83A63A42, C0BAAD582C7F0C6028B89674, ); runOnlyForDeploymentPostprocessing = 0; };
+		3CA4D88AFE571F0E5C14A378 = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.httplib; sourceTree = "<group>"; };
+		89FBE24475687BC1D96B18EE = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.json; sourceTree = "<group>"; };
+		E9559EFDB3698F70044CEB5C = {isa = PBXBuildFile; fileRef = 3CA4D88AFE571F0E5C14A378; };
+		6126EC2AF14B6FFB51AB76BB = {isa = PBXBuildFile; fileRef = 89FBE24475687BC1D96B18EE; };
+		41748B14D550C87865718F9D = {isa = PBXGroup; children = (37AB09B7FADF00C8FC9EC897, 8074DE55C21E402681722DD8, A6B5C5FF44D01BA5AEF6585E, BBFB13E0D4D5FC31161F964D, ); path = FFmpeg; sourceTree = "<group>"; };
+		37AB09B7FADF00C8FC9EC897 = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = ffmpeg; sourceTree = "<group>"; };
+		8074DE55C21E402681722DD8 = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = ffprobe; sourceTree = "<group>"; };
+		A6B5C5FF44D01BA5AEF6585E = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.ffmpeg; sourceTree = "<group>"; };
+		BBFB13E0D4D5FC31161F964D = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.dav1d; sourceTree = "<group>"; };
+		ED44F98BCB607A8DDB3715C1 = {isa = PBXBuildFile; fileRef = 37AB09B7FADF00C8FC9EC897; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		2571FCD8CF9D00E635351D15 = {isa = PBXBuildFile; fileRef = 8074DE55C21E402681722DD8; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		2F7A775066F8A1EE83A63A42 = {isa = PBXBuildFile; fileRef = A6B5C5FF44D01BA5AEF6585E; };
+		C0BAAD582C7F0C6028B89674 = {isa = PBXBuildFile; fileRef = BBFB13E0D4D5FC31161F964D; };
+		91E1D952185E1677A06C7E37 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 6; files = (ED44F98BCB607A8DDB3715C1, 2571FCD8CF9D00E635351D15, ); name = "Embed FFmpeg"; runOnlyForDeploymentPostprocessing = 0; };
+	};
+	rootObject = 8E6E6147EB251B55C8CE76BB;
+}

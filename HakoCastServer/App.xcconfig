@@ -1,0 +1,28 @@
+PRODUCT_NAME = HakoCast Server
+PRODUCT_MODULE_NAME = HakoCastServer
+PRODUCT_BUNDLE_IDENTIFIER = io.github.motokijinde.hakocast.server
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+
+CODE_SIGN_STYLE = Automatic
+// 署名に使うチーム ID（DEVELOPMENT_TEAM）は、リポジトリに含めない Local.xcconfig に書く
+#include? "../Local.xcconfig"
+ENABLE_HARDENED_RUNTIME = YES
+// 任意のフォルダと ffmpeg を使うため、App Sandbox は使わない
+ENABLE_APP_SANDBOX = NO
+
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = Info.plist
+INFOPLIST_KEY_LSUIElement = YES
+INFOPLIST_KEY_NSHumanReadableCopyright = Copyright © 2026 JINDE
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.video
+LD_RUNPATH_SEARCH_PATHS = @executable_path/../Frameworks
+
+// HakoCastCore はソースのまま取り込む
+CLANG_CXX_LANGUAGE_STANDARD = c++20
+HEADER_SEARCH_PATHS = $(SRCROOT)/../HakoCastCore/src $(SRCROOT)/../HakoCastCore/include
+SYSTEM_HEADER_SEARCH_PATHS = $(SRCROOT)/../HakoCastCore/third_party
+ALWAYS_SEARCH_USER_PATHS = NO
+SWIFT_OBJC_BRIDGING_HEADER = Sources/Bridge/BridgingHeader.h
+OTHER_LDFLAGS = -lsqlite3 -framework CoreServices -framework Security -framework CFNetwork

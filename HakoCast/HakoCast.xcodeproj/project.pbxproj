@@ -1,0 +1,24 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		823AF36337E375C0AB5F05DE = {isa = PBXFileReference; explicitFileType = wrapper.application; path = HakoCast.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1F0AD5267299FD635AAB8E25 = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
+		AE7B863E416172FF991D945B = {isa = PBXGroup; children = (1F0AD5267299FD635AAB8E25, 3628D22D50641C89A6F6EB3B, 2925C626F7D7FB56935DC55C, ); sourceTree = "<group>"; };
+		2925C626F7D7FB56935DC55C = {isa = PBXGroup; children = (823AF36337E375C0AB5F05DE, ); name = Products; sourceTree = "<group>"; };
+		2B3779597BCD082F2666CA17 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0722F3FDE7A75DA947F2E005 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		326D3356ED0E30B821F19127 = {isa = PBXNativeTarget; buildConfigurationList = 7396AC82448D8A953DF80038; buildPhases = (2B3779597BCD082F2666CA17, 0722F3FDE7A75DA947F2E005, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (1F0AD5267299FD635AAB8E25, ); name = HakoCast; productName = HakoCast; productReference = 823AF36337E375C0AB5F05DE; productType = "com.apple.product-type.application"; };
+		3D4408C6CC2523759BF4852E = {isa = PBXProject; attributes = {LastUpgradeCheck = 2600; }; buildConfigurationList = 2C9079D600F237B267680DA0; developmentRegion = ja; hasScannedForEncodings = 0; knownRegions = (ja, Base, ); mainGroup = AE7B863E416172FF991D945B; productRefGroup = 2925C626F7D7FB56935DC55C; projectDirPath = ""; projectRoot = ""; targets = (326D3356ED0E30B821F19127, ); };
+		2C9079D600F237B267680DA0 = {isa = XCConfigurationList; buildConfigurations = (01B821EB89864B3A5753ADD5, DC73C9BE3AA3B374C3F71CE8, ); defaultConfigurationName = Release; };
+		7396AC82448D8A953DF80038 = {isa = XCConfigurationList; buildConfigurations = (253B5A03731F92CC36CA3C71, 140B03E85D7B14B8715FBD74, ); defaultConfigurationName = Release; };
+		01B821EB89864B3A5753ADD5 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; ENABLE_TESTABILITY = YES; DEBUG_INFORMATION_FORMAT = dwarf; }; name = Debug; };
+		DC73C9BE3AA3B374C3F71CE8 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; SWIFT_COMPILATION_MODE = wholemodule; VALIDATE_PRODUCT = YES; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; name = Release; };
+		253B5A03731F92CC36CA3C71 = {isa = XCBuildConfiguration; baseConfigurationReference = 3628D22D50641C89A6F6EB3B; buildSettings = {}; name = Debug; };
+		140B03E85D7B14B8715FBD74 = {isa = XCBuildConfiguration; baseConfigurationReference = 3628D22D50641C89A6F6EB3B; buildSettings = {}; name = Release; };
+		3628D22D50641C89A6F6EB3B = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+	};
+	rootObject = 3D4408C6CC2523759BF4852E;
+}

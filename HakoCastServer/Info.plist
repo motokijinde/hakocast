@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>NSLocalNetworkUsageDescription</key><string>同じ Wi-Fi 内の iPhone や iPad から、このサーバーを見つけられるようにするために使用します。</string>
+<key>NSBonjourServices</key><array><string>_hakocast._tcp</string></array>
+<key>NSDesktopFolderUsageDescription</key><string>登録したフォルダの動画を読み込むために使用します。</string>
+<key>NSDocumentsFolderUsageDescription</key><string>登録したフォルダの動画を読み込むために使用します。</string>
+<key>NSDownloadsFolderUsageDescription</key><string>登録したフォルダの動画を読み込むために使用します。</string>
+<key>NSRemovableVolumesUsageDescription</key><string>登録した外付けドライブの動画を読み込むために使用します。</string>
+<key>NSNetworkVolumesUsageDescription</key><string>登録したネットワークドライブの動画を読み込むために使用します。</string>
+</dict></plist>

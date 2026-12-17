@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+<key>NSLocalNetworkUsageDescription</key><string>同じ Wi-Fi 内の PC で動いている HakoCast Server に接続し、動画を再生するために使用します。</string>
+<key>NSBonjourServices</key><array><string>_hakocast._tcp</string></array>
+<key>NSCameraUsageDescription</key><string>HakoCast Server の QR コードを読み取り、PC とペアリングするために使用します。</string>
+<key>UIBackgroundModes</key><array><string>audio</string></array>
+<key>ITSAppUsesNonExemptEncryption</key><false/>
+<key>CFBundleURLTypes</key><array><dict>
+<key>CFBundleURLName</key><string>io.github.motokijinde.hakocast.pair</string>
+<key>CFBundleURLSchemes</key><array><string>hakocast</string></array>
+</dict></array>
+</dict></plist>

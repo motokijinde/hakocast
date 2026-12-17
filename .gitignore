@@ -1,0 +1,13 @@
+.DS_Store
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+Local.xcconfig
+
+# HakoCastServer/build-ffmpeg.sh で作る
+HakoCastServer/FFmpeg/
+
+# CMake
+build/
