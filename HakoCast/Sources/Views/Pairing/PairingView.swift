@@ -18,6 +18,7 @@ struct PairingView: View {
             Spacer()
             Button { scans = true } label: { Label("QR コードを読み取る", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
+            Link("HakoCast Server のダウンロードと使いかた", destination: URL(string: "https://motokijinde.github.io/hakocast/start.html")!).font(.footnote)
         }
         .padding(24).frame(maxWidth: 480)
         .qrScanner(isPresented: $scans)
