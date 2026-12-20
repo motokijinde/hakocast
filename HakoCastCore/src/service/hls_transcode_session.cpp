@@ -1,15 +1,11 @@
 #include "service/hls_transcode_session.hpp"
 
-#include <signal.h>
-#include <sys/wait.h>
-
 #include <algorithm>
-#include <cerrno>
 #include <fstream>
 #include <sstream>
 #include <thread>
 
-#include "infra/process_spawner.hpp"
+#include "infra/utf8_path.hpp"
 
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
@@ -57,17 +53,16 @@ void HlsTranscodeSession::releaseSlot() {
     hasSlot_ = false;
 }
 void HlsTranscodeSession::stop() {
-    if (pid_ > 0) {
-        kill(pid_, SIGKILL);  // 一時停止中でも効く
-        while (waitpid(pid_, nullptr, 0) < 0 && errno == EINTR) {}
-    }
-    pid_ = -1;
+    proc_.terminate();
     paused_ = false;
 }
 void HlsTranscodeSession::reap() {
-    if (pid_ > 0 && waitpid(pid_, nullptr, WNOHANG) == pid_) {
-        pid_ = -1;
-        paused_ = false;
+    if (!proc_.tryReap()) return;
+    paused_ = false;
+    if (hardware_ && head() < startSegment_) {  // 1つも作れずに終わった
+        hardware_ = false;
+        --starts_;  // やり直しは起動回数に数えない
+        start(startSegment_);
     }
 }
 bool HlsTranscodeSession::start(int n) {
@@ -79,9 +74,9 @@ bool HlsTranscodeSession::start(int n) {
     startSegment_ = n;
     head_ = n - 1;
     ++starts_;
-    pid_ = spawnProcess(buildTranscodeCommand(plan_, dir_, n));
-    if (pid_ < 0) releaseSlot();
-    return pid_ > 0;
+    proc_ = spawnProcess(buildTranscodeCommand(plan_, pathToUtf8(dir_), n, hardware_));
+    if (!proc_) releaseSlot();
+    return static_cast<bool>(proc_);
 }
 int HlsTranscodeSession::head() {
     // 古いセグメントは tick() が削除するため、先頭から数え直さず前回の続きから調べる
@@ -99,14 +94,14 @@ SegmentResult HlsTranscodeSession::segment(int n) {
     const auto path = segmentPath(n);
     // 待てば作られる位置か。通り過ぎた位置（削除済み）は待っても作られない。
     // 判定の直後に完成することがあるため、必ずファイルの有無より先に調べる
-    auto upcoming = [&] { return pid_ > 0 && n > head() && n <= head_ + 1 + kWaitAhead; };
+    auto upcoming = [&] { return static_cast<bool>(proc_) && n > head() && n <= head_ + 1 + kWaitAhead; };
     bool wait = upcoming();
     if (!fs::exists(path)) {
         if (!wait) {
             if (!hasSlot_ && !(hasSlot_ = slots_.acquire())) return {SegmentStatus::busy, ""};
             if (!start(n)) return {};
         } else if (paused_) {
-            kill(pid_, SIGCONT);
+            proc_.resume();
             paused_ = false;
         }
     }
@@ -115,10 +110,11 @@ SegmentResult HlsTranscodeSession::segment(int n) {
         wait = upcoming();
         if (fs::exists(path)) {
             captureInit();
-            return {SegmentStatus::ok, readFile(path)};
+            // Windows では、完成直後のファイルを他のプログラムが開いていて読めないことがある。空なら読み直す
+            if (auto data = readFile(path); !data.empty()) return {SegmentStatus::ok, std::move(data)};
+        } else if (closed_ || !wait) {  // 終了された、変換が終わった、または別の位置へシークされた
+            return {};
         }
-        // 終了された、変換が終わった、または別の位置へシークされた
-        if (closed_ || !wait) return {};
         l.unlock();
         std::this_thread::sleep_for(kPoll);
         l.lock();
@@ -138,7 +134,7 @@ SegmentResult HlsTranscodeSession::init() {
         if (closed_) return {};
         reap();
         if (captureInit()) return {SegmentStatus::ok, init_};
-        if (pid_ < 0) return {};
+        if (!proc_) return {};
         l.unlock();
         std::this_thread::sleep_for(kPoll);
         l.lock();
@@ -168,8 +164,8 @@ void HlsTranscodeSession::tick() {
     }
     std::error_code ec;
     for (int i = lastSegment_ - kKeepBehind - 1; i >= 0 && fs::remove(segmentPath(i), ec); --i) {}
-    if (pid_ < 0) return;
+    if (!proc_) return;
     int ahead = head() - std::max(lastSegment_, startSegment_);
-    if (!paused_ && ahead >= kPauseAhead) paused_ = kill(pid_, SIGSTOP) == 0;
-    else if (paused_ && ahead < kResumeAhead) paused_ = kill(pid_, SIGCONT) != 0;
+    if (!paused_ && ahead >= kPauseAhead) paused_ = proc_.suspend();
+    else if (paused_ && ahead < kResumeAhead) paused_ = !proc_.resume();
 }

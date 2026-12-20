@@ -33,11 +33,12 @@
 </div>
 <div class="card pixel c-sky"><h2>💻 PC 用アプリ：HakoCast Server</h2>
 <p id="download">PC の動画を、iPhone・iPad に配信するアプリです。</p>
-<p><a class="btn dl" href="https://github.com/motokijinde/hakocast/releases/latest">⬇️ Mac 版をダウンロード</a></p>
+<p><a class="btn dl" href="https://github.com/motokijinde/hakocast/releases/latest">⬇️ Mac 版・Windows 版をダウンロード</a></p>
 <ul>
 <li>Mac 版：Apple シリコン、macOS 13 以降</li>
-<li>Windows 版：近日公開</li>
+<li>Windows 版：Windows 11（x64 / ARM64）</li>
 </ul>
+<p class="tip">通常の Windows PC は <span class="tag">x64</span>、Snapdragon 搭載 PC は <span class="tag">arm64</span> を選んでください。<br>Windows 版のインストール時に「Windows によって PC が保護されました」と表示された場合は、<span class="tag">詳細情報</span> → <span class="tag">実行</span> を選択してください。</p>
 </div>
 <div class="card pixel c-mint"><h2>📱 iPhone・iPad 用アプリ：HakoCast</h2>
 <p>配信された動画を再生するアプリです。</p>
@@ -47,19 +48,28 @@
 </ul>
 </div>
 <div class="card pixel c-pink"><h2>💻 1. PC で HakoCast Server を起動する</h2>
-<p>HakoCast Server を起動し、メニューの <span class="tag">配信</span> をオンにしてください。</p>
+<p>HakoCast Server を起動し、メニューの <span class="tag">配信</span> をオンにしてください。Mac はメニューバー、Windows はタスクトレイの箱のアイコンをクリックするとメニューが開きます。</p>
+<p class="tip">Windows で、ネットワークへのアクセスを許可するか確認する画面が表示された場合は、許可してください。</p>
 <h3>Mac 版の画面</h3>
-<p>メニューバーの箱のアイコンをクリックすると、メニューが開きます。</p>
 <div class="shots">
 <figure class="mac"><img src="images/mac-menu.webp" alt="Mac 版 HakoCast Server のメニュー" width="293" height="294"></figure>
 </div>
+<h3>Windows 版の画面</h3>
+<div class="shots">
+<figure class="mac"><img src="images/win-menu.webp" alt="Windows 版 HakoCast Server のメニュー" width="222" height="248"></figure>
+</div>
 </div>
 <div class="card pixel c-pink"><h2>💻 2. PC で動画のフォルダを追加する</h2>
-<p>メニューの <span class="tag">フォルダを追加…</span> で、動画の入ったフォルダを選択してください。サブフォルダの動画も追加されます。</p>
+<p>メニューの <span class="tag">フォルダを追加…</span>（Windows 版は <span class="tag">フォルダーを追加…</span>）で、動画の入ったフォルダを選択してください。サブフォルダの動画も追加されます。</p>
 <h3>Mac 版の画面</h3>
 <p><span class="tag">フォルダを管理…</span> のウインドウに、Finder からフォルダをドラッグしても追加できます。</p>
 <div class="shots">
 <figure class="mac"><img src="images/mac-folders.webp" alt="Mac 版の動画フォルダのウインドウ。フォルダの名前、動画の本数、場所が並んでいる" width="600" height="292"></figure>
+</div>
+<h3>Windows 版の画面</h3>
+<p><span class="tag">フォルダーを管理…</span> のウィンドウに、エクスプローラーからフォルダーをドラッグしても追加できます。</p>
+<div class="shots">
+<figure class="mac"><img src="images/win-folders.webp" alt="Windows 版の動画フォルダーのウィンドウ。フォルダーの名前、場所、動画の本数が並んでいる" width="624" height="411"></figure>
 </div>
 </div>
 <div class="card pixel c-orange"><h2>📱 3. iPhone・iPad とペアリングする</h2>
@@ -78,13 +88,17 @@
 <div class="shots">
 <figure class="mac"><img src="images/mac-qr.webp" alt="Mac 版に表示したペアリング用の QR コード（サンプル）" width="300" height="378"><figcaption style="max-width: 300px">QR コードはサンプルです。</figcaption></figure>
 </div>
+<h3>Windows 版の画面</h3>
+<div class="shots">
+<figure class="mac"><img src="images/win-qr.webp" alt="Windows 版に表示したペアリング用の QR コード（サンプル）" width="300" height="413"><figcaption style="max-width: 300px">QR コードはサンプルです。</figcaption></figure>
+</div>
 </div>
 <div class="card pixel c-orange"><h2>📱 4. iPhone・iPad で再生する</h2>
 <p>見たい動画をタップすると、再生が始まります！🎉 次回からは、ペアリングなしで再生できます。</p>
 <div class="shots">
 <figure><img src="images/iphone-home.webp" alt="動画が並んだ iPhone のホーム画面" width="220" height="478"></figure>
 </div>
-<p class="tip">PC のメニューで <span class="tag">ログイン時に自動で起動</span> をオンにすると、HakoCast Server が自動で起動します。</p>
+<p class="tip">PC のメニューで <span class="tag">ログイン時に自動で起動</span>（Windows 版は <span class="tag">サインイン時に自動で起動</span>）をオンにすると、HakoCast Server が自動で起動します。</p>
 </div>
 </main>
 

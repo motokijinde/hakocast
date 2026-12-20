@@ -1,6 +1,4 @@
 #pragma once
-#include <sys/types.h>
-
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -8,6 +6,7 @@
 #include <string>
 
 #include "infra/ffmpeg_command_builder.hpp"
+#include "infra/process_spawner.hpp"
 
 // 同時に変換できる数の枠
 class TranscodeSlots {
@@ -62,8 +61,13 @@ private:
     TranscodeSlots& slots_;
     const Clock::duration idle_;
     std::mutex m_;
-    pid_t pid_ = -1;
+    ProcessHandle proc_;
     bool paused_ = false, closed_ = false, hasSlot_ = false;
+#ifdef _WIN32
+    bool hardware_ = true;  // GPU で変換できなければ false にして、CPU でやり直す
+#else
+    bool hardware_ = false;
+#endif
     int startSegment_ = 0, lastSegment_ = 0, head_ = -1;
     std::atomic<int> starts_{0};
     std::string init_;

@@ -1,5 +1,7 @@
 // 本物の ffmpeg を使った配信のテスト。テスト動画では、5秒ごとに白フラッシュとビープ音が同時に始まる
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 #include <cmath>
 #include <filesystem>
@@ -8,9 +10,15 @@
 #include <json.hpp>
 #include <sstream>
 
+#include "infra/crypto_token_generator.hpp"
 #include "infra/ffprobe_runner.hpp"
 #include "infra/process_spawner.hpp"
+#include "infra/utf8_path.hpp"
 #include "network/http_server.hpp"
+
+#ifdef near
+#undef near
+#endif
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -82,28 +90,45 @@ void makeSamples(const fs::path& d) {
     auto input = [&](const std::string& size, int sec) {
         return std::vector<std::string>{"-f", "lavfi", "-i", picture(size, sec), "-f", "lavfi", "-i", beep(sec)};
     };
+#ifdef _WIN32
+    const char* h264 = "h264_mf";
+#else
+    const char* h264 = "h264_videotoolbox";
+#endif
     // 音声2本（2本目は無音）、テキスト字幕2本、画像字幕1本。入力の先頭は0秒にそろえられるため、画像字幕は1秒ずらす
     make(input("1280x720", 40),
-         {"-f", "lavfi", "-i", "anullsrc=d=40", "-i", src / "s.srt", "-itsoffset", "1", "-i", src / "s.sup", "-map", "0", "-map", "1",
-          "-map", "2", "-map", "3", "-map", "3", "-map", "4", "-c:v", "h264_videotoolbox", "-b:v", "1M", "-c:a", "aac", "-c:s:0", "srt",
-          "-c:s:1", "ass", "-c:s:2", "copy", "-metadata:s:a:0", "language=jpn", "-metadata:s:s:0", "language=jpn",
-          "-metadata:s:s:1", "language=jpn", d / "multi.mkv"});
-    make(input("640x360", 240), {"-c:v", "h264_videotoolbox", "-b:v", "500k", "-c:a", "aac", d / "long.mkv"});
-    make(input("1280x720", 12), {"-c:v", "h264_videotoolbox", "-b:v", "1M", "-pix_fmt", "yuv420p", "-c:a", "aac", d / "direct.mp4"});
-    make(input("640x360", 12), {"-an", "-c:v", "h264_videotoolbox", "-b:v", "500k", d / "silent.mkv"});
-    make(input("640x360", 12), {"-c:v", "h264_videotoolbox", "-bf", "2", "-g", "120", "-b:v", "500k", "-c:a", "aac", d / "bframes.avi"});
-    make(input("640x360", 12), {"-c:v", "flv", "-g", "120", "-b:v", "500k", "-ar", "44100", "-c:a", "aac", d / "old.flv"});
-    make(input("720x480", 12), {"-vf", "tinterlace=interleave_top,fieldorder=tff", "-flags", "+ilme+ildct", "-c:v", "mpeg2video", "-b:v", "6M", "-c:a", "aac", d / "interlaced.ts"});
+         {"-f", "lavfi", "-i", "anullsrc=d=40", "-i", pathToUtf8(src / "s.srt"), "-itsoffset", "1", "-i", pathToUtf8(src / "s.sup"),
+          "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-map", "3", "-map", "4", "-c:v", h264, "-b:v", "1M", "-c:a", "aac",
+          "-c:s:0", "srt", "-c:s:1", "ass", "-c:s:2", "copy", "-metadata:s:a:0", "language=jpn", "-metadata:s:s:0", "language=jpn",
+          "-metadata:s:s:1", "language=jpn", pathToUtf8(d / "multi.mkv")});
+    make(input("640x360", 240), {"-c:v", h264, "-b:v", "500k", "-c:a", "aac", pathToUtf8(d / "long.mkv")});
+    make(input("1280x720", 12), {"-c:v", h264, "-b:v", "1M", "-pix_fmt", "yuv420p", "-c:a", "aac", pathToUtf8(d / "direct.mp4")});
+    make(input("640x360", 12), {"-an", "-c:v", h264, "-b:v", "500k", pathToUtf8(d / "silent.mkv")});
+    make(input("640x360", 12), {"-c:v", h264, "-bf", "2", "-g", "120", "-b:v", "500k", "-c:a", "aac", pathToUtf8(d / "bframes.avi")});
+    make(input("640x360", 12), {"-c:v", "flv", "-g", "120", "-b:v", "500k", "-ar", "44100", "-c:a", "aac", pathToUtf8(d / "old.flv")});
+#ifdef _WIN32
+    make(input("720x480", 12), {"-vf", "setfield=tff", "-flags", "+ilme+ildct", "-c:v", "mpeg2video",
+                                "-b:v", "6M", "-c:a", "aac", pathToUtf8(d / "interlaced.ts")});
+#else
+    make(input("720x480", 12), {"-vf", "tinterlace=interleave_top,fieldorder=tff", "-flags", "+ilme+ildct", "-c:v", "mpeg2video",
+                                "-b:v", "6M", "-c:a", "aac", pathToUtf8(d / "interlaced.ts")});
+#endif
+#ifdef _WIN32
+    make(input("1280x720", 12), {"-vf", "format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc",
+                                 "-c:v", "libvpx-vp9", "-profile:v", "2", "-b:v", "2M", "-c:a", "aac", pathToUtf8(src / "hdr.mp4")});
+#else
     make(input("1280x720", 12), {"-vf", "format=p010le,setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc",
-                                 "-c:v", "hevc_videotoolbox", "-profile:v", "main10", "-b:v", "4M", "-tag:v", "hvc1", "-c:a", "aac", src / "hdr.mp4"});
-    ffmpeg({"-display_rotation", "90", "-i", src / "hdr.mp4", "-c", "copy", d / "portrait_hdr.mp4"});
+                                 "-c:v", "hevc_videotoolbox", "-profile:v", "main10", "-b:v", "4M", "-tag:v", "hvc1", "-c:a", "aac",
+                                 pathToUtf8(src / "hdr.mp4")});
+#endif
+    ffmpeg({"-display_rotation", "90", "-i", pathToUtf8(src / "hdr.mp4"), "-c", "copy", pathToUtf8(d / "portrait_hdr.mp4")});
     // 先頭だけ残った動画。長さの情報は元のまま
     fs::copy(d / "multi.mkv", d / "truncated.mkv");
     fs::resize_file(d / "truncated.mkv", 20000);
 }
 
 struct Server {
-    Database db{g_dir / "test.db"};
+    Database db{pathToUtf8(g_dir / "test.db")};
     SettingsRepository settings{db};
     FolderRepository folders{db};
     VideoRepository videos{db};
@@ -120,7 +145,7 @@ struct Server {
 
     explicit Server(std::chrono::milliseconds idle = 60s, const std::string& ffmpegPath = "ffmpeg")
         : sessions({g_dir / "cache", ffmpegPath, 2, idle, 24h}) {
-        if (folders.all().empty()) lib.addFolder(g_dir / "videos");
+        if (folders.all().empty()) lib.addFolder(pathToUtf8(g_dir / "videos"));
         for (auto& f : folders.all()) lib.scan(f.id);
         int port = http.start("127.0.0.1", 0);
         for (auto* c : {&client, &anonymous}) {
@@ -173,9 +198,10 @@ std::vector<double> values(const std::string& text, const std::string& key) {
 Marks marks(const std::string& mp4, const std::string& crop = "iw/2:ih:0:0") {
     auto f = g_dir / "check.mp4";
     write(f, mp4);
+    auto fs = pathToUtf8(f);
     Marks m;
-    m.flash = values(run({"ffmpeg", "-v", "error", "-copyts", "-i", f, "-vf", "crop=" + crop + ",negate,blackdetect=d=0.2:pix_th=0.2,metadata=print:file=-", "-an", "-f", "null", "-"}), "lavfi.black_start=");
-    m.beep = values(run({"ffmpeg", "-v", "error", "-copyts", "-i", f, "-af", "silencedetect=n=-30dB:d=0.5,ametadata=print:file=-", "-vn", "-f", "null", "-"}), "lavfi.silence_end=");
+    m.flash = values(run({"ffmpeg", "-v", "error", "-copyts", "-i", fs, "-vf", "crop=" + crop + ",negate,blackdetect=d=0.2:pix_th=0.2,metadata=print:file=-", "-an", "-f", "null", "-"}), "lavfi.black_start=");
+    m.beep = values(run({"ffmpeg", "-v", "error", "-copyts", "-i", fs, "-af", "silencedetect=n=-30dB:d=0.5,ametadata=print:file=-", "-vn", "-f", "null", "-"}), "lavfi.silence_end=");
     return m;
 }
 bool near(const std::vector<double>& v, double t, double tolerance = 0.06) {
@@ -184,7 +210,9 @@ bool near(const std::vector<double>& v, double t, double tolerance = 0.06) {
 std::string probe(const std::string& mp4, const std::string& entries) {
     auto f = g_dir / "check.mp4";
     write(f, mp4);
-    return run({"ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=" + entries, "-of", "csv=p=0", f});
+    auto r = run({"ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=" + entries, "-of", "csv=p=0", pathToUtf8(f)});
+    std::erase(r, '\r');
+    return r;
 }
 template <class F>
 bool eventually(F f, std::chrono::milliseconds limit = 8s) {
@@ -218,7 +246,11 @@ void testSeekKeepsTimeline() {
 }
 
 void testLimitAndIdle() {
+#ifdef _WIN32
+    Server s(5s);
+#else
     Server s(1500ms);
+#endif
     auto a = s.open("long.mkv"), b = s.open("long.mkv");
     CHECK(a != b);
     auto r = s.create("long.mkv");
@@ -229,7 +261,11 @@ void testLimitAndIdle() {
     auto c = s.open("long.mkv");
     // 無通信になると枠が空き、あとから続きを要求すれば再開できる
     CHECK(eventually([&] { return s.create("long.mkv")->status == 200; }));
+#ifdef _WIN32
+    std::this_thread::sleep_for(5500ms);
+#else
     std::this_thread::sleep_for(2500ms);
+#endif
     CHECK(!s.get(a + "seg_20.m4s").empty() && s.get(a + "init.mp4") == init);
     CHECK(!s.get(c + "seg_35.m4s").empty());  // 先読みが届かない位置なので、必ず変換が要る
     // 枠が埋まっている間は、止まっていたセッションも再開できない
@@ -252,7 +288,13 @@ void testThrottleAndCleanup() {
     auto dir = s.dir(a);
     CHECK(s.close(a) && !fs::exists(dir));
     CHECK(s.status(a + "master.m3u8") == 404 && s.status(a + "seg_0.m4s") == 404);
+#ifdef _WIN32
+    auto ps = "Get-CimInstance Win32_Process -Filter \"Name='ffmpeg.exe'\" | Where-Object { $_.CommandLine -like '*" + s.sid(a) +
+              "*' } | Select-Object -ExpandProperty ProcessId";
+    CHECK(run({"powershell.exe", "-NoProfile", "-Command", ps}).empty());  // ffmpeg が残っていない
+#else
     CHECK(run({"/bin/sh", "-c", "pgrep -f " + s.sid(a) + " || true"}).empty());  // ffmpeg が残っていない
+#endif
 }
 
 void testOptions() {
@@ -379,8 +421,14 @@ void testFailures() {
 }
 
 int main() {
+#ifdef _WIN32
+    g_dir = fs::temp_directory_path() / ("hakocast_stream_" + randomHex(6));
+    fs::create_directories(g_dir);
+    g_dir = fs::canonical(g_dir);
+#else
     char t[] = "/tmp/hakocast_stream_XXXXXX";
     g_dir = fs::canonical(mkdtemp(t));
+#endif
     fs::create_directories(g_dir / "videos");
     try {
         makeSamples(g_dir / "videos");

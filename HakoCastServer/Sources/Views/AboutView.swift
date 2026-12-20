@@ -11,8 +11,11 @@ struct AboutView: View {
             Text("HakoCast Server").font(.title2.bold())
             Text("バージョン \(Self.version)").foregroundStyle(.secondary)
             Text(Self.info("NSHumanReadableCopyright")).font(.caption).foregroundStyle(.secondary).padding(.top, 10)
-            Button("ライセンス") { showsLicenses = true }
-                .buttonStyle(.link).font(.caption)
+            HStack(spacing: 16) {
+                Link("サポートページ", destination: URL(string: "https://motokijinde.github.io/hakocast/")!)
+                Button("ライセンス") { showsLicenses = true }
+            }
+            .buttonStyle(.link).font(.caption)
         }
         .padding(.horizontal, 32).padding(.top, 8).padding(.bottom, 24)
         .frame(width: 300)

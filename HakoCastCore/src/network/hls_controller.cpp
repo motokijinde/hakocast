@@ -1,8 +1,15 @@
 #include "network/hls_controller.hpp"
 
+#ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#else
+#include <fstream>
+#include <mutex>
+
+#include "infra/utf8_path.hpp"
+#endif
 
 #include <cmath>
 #include <set>
@@ -30,6 +37,7 @@ std::string attribute(std::string s) {
 
 // ファイルを開いたまま少しずつ送る。mmap は外付けドライブを抜かれるとプロセスごと落ちるため使わない
 void sendFile(const std::string& path, httplib::Response& res) {
+#ifndef _WIN32
     int raw = open(path.c_str(), O_RDONLY | O_CLOEXEC);
     struct stat st;
     if (raw < 0 || fstat(raw, &st) != 0 || st.st_size <= 0) {
@@ -46,6 +54,30 @@ void sendFile(const std::string& path, httplib::Response& res) {
         ssize_t n = pread(*fd, buf, std::min(length, sizeof buf), (off_t)offset);
         return n > 0 && sink.write(buf, (size_t)n);
     });
+#else
+    struct FileState {
+        std::ifstream stream;
+        std::mutex m;
+    };
+    auto state = std::make_shared<FileState>();
+    auto fsPath = utf8ToPath(path);
+    std::error_code ec;
+    auto size = std::filesystem::file_size(fsPath, ec);
+    state->stream.open(fsPath, std::ios::binary);
+    if (ec || size == 0 || !state->stream.is_open()) {
+        res.status = 404;
+        return;
+    }
+    res.set_content_provider((size_t)size, "video/mp4", [state](size_t offset, size_t length, httplib::DataSink& sink) {
+        std::lock_guard l(state->m);
+        char buf[65536];
+        state->stream.clear();
+        state->stream.seekg((std::streamoff)offset, std::ios::beg);
+        state->stream.read(buf, (std::streamsize)std::min(length, sizeof buf));
+        auto n = state->stream.gcount();
+        return n > 0 && sink.write(buf, (size_t)n);
+    });
+#endif
 }
 
 void reply(httplib::Response& res, SegmentResult r) {

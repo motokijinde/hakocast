@@ -51,7 +51,11 @@ private:
     struct InstanceLock {
         explicit InstanceLock(const std::string& path);
         ~InstanceLock();
-        int fd;
+#ifdef _WIN32
+        void* handle = nullptr;
+#else
+        int fd = -1;
+#endif
     };
     static int64_t now();
 

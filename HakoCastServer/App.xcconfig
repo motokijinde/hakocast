@@ -1,8 +1,8 @@
 PRODUCT_NAME = HakoCast Server
 PRODUCT_MODULE_NAME = HakoCastServer
 PRODUCT_BUNDLE_IDENTIFIER = io.github.motokijinde.hakocast.server
-MARKETING_VERSION = 0.1
-CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 0.2
+CURRENT_PROJECT_VERSION = 2
 
 CODE_SIGN_STYLE = Automatic
 // 署名に使うチーム ID（DEVELOPMENT_TEAM）は、リポジトリに含めない Local.xcconfig に書く

@@ -6,8 +6,11 @@ DerivedData/
 *.xcuserstate
 Local.xcconfig
 
-# HakoCastServer/build-ffmpeg.sh で作る
+# HakoCastServer / HakoCastServerWin の build-ffmpeg.sh で作る
 HakoCastServer/FFmpeg/
+HakoCastServerWin/FFmpeg/
+HakoCastServerWin/bin/
+HakoCastServerWin/obj/
 
 # CMake
 build/

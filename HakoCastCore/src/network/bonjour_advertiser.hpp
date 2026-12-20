@@ -1,15 +1,16 @@
 #pragma once
-#include <dns_sd.h>
-
+#include <memory>
 #include <string>
 
 // _hakocast._tcp として自動検出に応答する。TXT には SERVER_ID だけを載せ、トークンは含めない
 class BonjourAdvertiser {
 public:
-    ~BonjourAdvertiser() { stop(); }
+    BonjourAdvertiser();
+    ~BonjourAdvertiser();
     bool start(int port, const std::string& serverId);
     void stop();
 
 private:
-    DNSServiceRef ref_ = nullptr;
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };

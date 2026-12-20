@@ -1,7 +1,11 @@
 // 外部フレームワークなしの自動テスト。失敗が1件でもあれば終了コード 1
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <unistd.h>
+#endif
 
 #include <ctime>
 #include <filesystem>
@@ -9,10 +13,12 @@
 #include <iostream>
 #include <json.hpp>
 
+#include "infra/crypto_token_generator.hpp"
 #include "infra/ffprobe_runner.hpp"
 #include "infra/path_guard.hpp"
 #include "infra/process_spawner.hpp"
 #include "infra/text_normalizer.hpp"
+#include "infra/utf8_path.hpp"
 #include "network/http_server.hpp"
 
 namespace fs = std::filesystem;
@@ -41,10 +47,16 @@ struct Env {
     std::unique_ptr<LibraryService> lib;
 
     Env() {
+#ifdef _WIN32
+        dir = fs::temp_directory_path() / ("hakocast_test_" + randomHex(6));
+        fs::create_directories(dir);
+        dir = fs::canonical(dir);
+#else
         char t[] = "/tmp/hakocast_test_XXXXXX";
         dir = fs::canonical(mkdtemp(t));
+#endif
         fs::create_directories(dir / "root");
-        db = std::make_unique<Database>(dir / "test.db");
+        db = std::make_unique<Database>(pathToUtf8(dir / "test.db"));
         settings = std::make_unique<SettingsRepository>(*db);
         folders = std::make_unique<FolderRepository>(*db);
         videos = std::make_unique<VideoRepository>(*db);
@@ -68,13 +80,27 @@ struct Env {
     }
     // 更新日時はサイズごとに固定し、意図しない一致を防ぐ
     void file(const std::string& rel, int size, int64_t mtime = 0) {
-        auto p = dir / "root" / rel;
+        auto p = dir / "root" / utf8ToPath(rel);
         fs::create_directories(p.parent_path());
-        std::ofstream(p) << std::string((size_t)size, 'x');
-        timeval tv[2] = {{mtime ? mtime : 1'600'000'000 + size, 0}, {mtime ? mtime : 1'600'000'000 + size, 0}};
+        {
+            std::ofstream(p, std::ios::binary) << std::string((size_t)size, 'x');
+        }
+        int64_t sec = mtime ? mtime : 1'600'000'000 + size;
+#ifdef _WIN32
+        HANDLE h = CreateFileW(p.wstring().c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h != INVALID_HANDLE_VALUE) {
+            uint64_t t100 = (static_cast<uint64_t>(sec) * 10000000ULL) + 116444736000000000ULL;
+            FILETIME ft{static_cast<DWORD>(t100 & 0xFFFFFFFFULL), static_cast<DWORD>(t100 >> 32)};
+            SetFileTime(h, nullptr, &ft, &ft);
+            CloseHandle(h);
+        }
+#else
+        timeval tv[2] = {{sec, 0}, {sec, 0}};
         utimes(p.c_str(), tv);
+#endif
     }
-    int64_t add() { return lib->addFolder(dir / "root"); }
+    int64_t add() { return lib->addFolder(pathToUtf8(dir / "root")); }
     int count(const char* sql) {
         auto s = db->prepare(sql);
         s.step();
@@ -84,8 +110,10 @@ struct Env {
 
 void testDatabase() {
     Env e;
+#ifndef _WIN32
     struct stat st;
     CHECK(stat((e.dir / "test.db").c_str(), &st) == 0 && (st.st_mode & 0777) == 0600);
+#endif
     auto root = e.add();
     e.file("a.mkv", 10);
     e.lib->scan(root);
@@ -103,7 +131,7 @@ void testDatabase() {
     } catch (const std::runtime_error&) {
     }
     CHECK(!e.settings->get("k"));
-    Database again(e.dir / "test.db");  // 既存 DB を開き直せる
+    Database again(pathToUtf8(e.dir / "test.db"));  // 既存 DB を開き直せる
 }
 
 void testFolders() {
@@ -112,7 +140,7 @@ void testFolders() {
     fs::create_directories(e.dir / "root2");
     auto fails = [&](const fs::path& p) {
         try {
-            e.lib->addFolder(p);
+            e.lib->addFolder(pathToUtf8(p));
             return false;
         } catch (const FolderError&) {
             return true;
@@ -124,8 +152,9 @@ void testFolders() {
     CHECK(fails(e.dir));
     CHECK(fails(e.dir / "nothing"));
     CHECK(!fails(e.dir / "root2"));  // 名前が前方一致するだけの別フォルダ
-    fs::create_directory_symlink(e.dir / "root2", e.dir / "link");
-    CHECK(fails(e.dir / "link"));
+    std::error_code ec;
+    fs::create_directory_symlink(e.dir / "root2", e.dir / "link", ec);
+    if (!ec) CHECK(fails(e.dir / "link"));
 }
 
 void testScanBasics() {
@@ -136,7 +165,8 @@ void testScanBasics() {
     e.file("memo.txt", 13);
     e.file("._movie.mp4", 14);
     e.file("broken.mkv", 15);
-    fs::create_symlink(e.dir / "root/movie.mp4", e.dir / "root/link.mp4");
+    std::error_code ec;
+    fs::create_symlink(e.dir / "root/movie.mp4", e.dir / "root/link.mp4", ec);
     auto root = e.add();
     auto r = e.lib->scan(root);
     CHECK(r.online && r.added == 3 && r.failed == 1);
@@ -221,7 +251,7 @@ void testMoveKeepsHistory() {
 
     // 別の登録フォルダへの移動。移動先を先にスキャンしても引き継ぐ
     fs::create_directories(e.dir / "root2");
-    auto root2 = e.lib->addFolder(e.dir / "root2");
+    auto root2 = e.lib->addFolder(pathToUtf8(e.dir / "root2"));
     fs::rename(e.dir / "root/sub/new.mkv", e.dir / "root2/new.mkv");
     CHECK(e.lib->scan(root2).moved == 1);
     CHECK(e.videos->detail(1)->summary.rootId == root2);
@@ -246,6 +276,9 @@ void testAmbiguousMoveIsNotGuessed() {
 }
 
 void testUnreadableSubfolder() {
+#ifdef _WIN32
+    return;  // Windows には POSIX chmod 000 相当がないためスキップ
+#else
     Env e;
     e.file("sub/a.mkv", 10);
     auto root = e.add();
@@ -256,6 +289,7 @@ void testUnreadableSubfolder() {
     CHECK(e.lib->checkFile(*e.videos->detail(1)) == FileStatus::offline);
     chmod((e.dir / "root/sub").c_str(), 0755);
     CHECK(e.videos->browse(root, "sub").size() == 1);
+#endif
 }
 
 void testBrowseAndSearch() {
@@ -297,6 +331,18 @@ void testCompletion() {
 }
 
 void testInfra() {
+#ifdef _WIN32
+    auto base = fs::temp_directory_path() / "hakocast_guard_test";
+    CHECK(isInside(base, base / "sub") && isInside(base, base));
+    CHECK(!isInside(base / "su", base / "sub") && !isInside(base / "sub", base / "sub/../bin"));
+    CHECK(normalizeForSearch("ABCガ") == "abcガ");
+    CHECK(runAndCapture({"cmd.exe", "/c", "echo", "hello"}, std::chrono::seconds(5))->find("hello") != std::string::npos);
+    CHECK(!runAndCapture({"cmd.exe", "/c", "exit", "1"}, std::chrono::seconds(5)));
+    CHECK(!runAndCapture({"C:\\nonexistent_hakocast_bin.exe"}, std::chrono::seconds(5)));
+    auto t = std::chrono::steady_clock::now();
+    CHECK(!runAndCapture({"ping", "-n", "10", "127.0.0.1"}, std::chrono::milliseconds(200)));
+    CHECK(std::chrono::steady_clock::now() - t < std::chrono::seconds(2));
+#else
     CHECK(isInside("/usr", "/usr/lib") && isInside("/usr", "/usr"));
     CHECK(!isInside("/usr/li", "/usr/lib") && !isInside("/usr/lib", "/usr/lib/../bin"));
     CHECK(normalizeForSearch("ABCガ") == "abcガ");
@@ -306,6 +352,7 @@ void testInfra() {
     auto t = std::chrono::steady_clock::now();
     CHECK(!runAndCapture({"/bin/sleep", "10"}, std::chrono::milliseconds(200)));
     CHECK(std::chrono::steady_clock::now() - t < std::chrono::seconds(2));
+#endif
 
     CHECK(!parseFfprobeJson("") && !parseFfprobeJson("[]") && !parseFfprobeJson("{}"));
     auto m = parseFfprobeJson(R"({"streams":[

@@ -15,10 +15,14 @@ HttpServer::HttpServer(AuthMiddleware& auth, ApiController& api, HlsController& 
     server_.set_payload_max_length(64 * 1024);  // 受け取るのは小さな JSON だけ
     server_.set_tcp_nodelay(true);
     server_.set_default_headers({{"X-HakoCast-Api", kApiVersion}, {"X-HakoCast-Min-App", kMinAppVersion}});
-    // 既定の SO_REUSEPORT では、他のアプリが使用中のポートにも重ねて待ち受けできてしまう
+    // 既定の SO_REUSEPORT（Windows では SO_REUSEADDR）では、他のアプリが使用中のポートにも重ねて待ち受けできてしまう
     server_.set_socket_options([](socket_t sock) {
         int on = 1;
-        setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+#ifdef _WIN32
+        setsockopt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&on), sizeof on);
+#else
+        setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&on), sizeof on);
+#endif
     });
     server_.set_read_timeout(10);
     server_.set_write_timeout(10);

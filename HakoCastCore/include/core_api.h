@@ -7,6 +7,16 @@
 
 #include <stdint.h>
 
+#if defined(_WIN32) && defined(HAKOCAST_CORE_SHARED)
+#ifdef HAKOCAST_CORE_EXPORTS
+#define HC_API __declspec(dllexport)
+#else
+#define HC_API __declspec(dllimport)
+#endif
+#else
+#define HC_API
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -21,27 +31,27 @@ typedef struct {
 } hc_config;
 
 // 失敗時は NULL を返し、error（NULL 可）に理由を入れる。作成すると登録フォルダのスキャンが始まる
-hc_engine* hc_create(const hc_config* config, char** error);
-void hc_destroy(hc_engine* engine);
+HC_API hc_engine* hc_create(const hc_config* config, char** error);
+HC_API void hc_destroy(hc_engine* engine);
 
 // 配信を始める。戻り値は実際のポート（指定したポートが使用中なら別のポートになる）、失敗時は -1
-int hc_start(hc_engine* engine, int port);
-void hc_stop(hc_engine* engine);
+HC_API int hc_start(hc_engine* engine, int port);
+HC_API void hc_stop(hc_engine* engine);
 
 // 追加したフォルダの ID を返す。失敗時は -1 を返し、error（NULL 可）に表示用の理由を入れる
-int64_t hc_add_folder(hc_engine* engine, const char* path, char** error);
-void hc_remove_folder(hc_engine* engine, int64_t folder_id);
-void hc_rescan(hc_engine* engine, int64_t folder_id);  // 0 ならすべて
+HC_API int64_t hc_add_folder(hc_engine* engine, const char* path, char** error);
+HC_API void hc_remove_folder(hc_engine* engine, int64_t folder_id);
+HC_API void hc_rescan(hc_engine* engine, int64_t folder_id);  // 0 ならすべて
 
 // トークンを再発行する。ペアリング済みの端末はすべて再ペアリングが必要になる。失敗時は -1
-int hc_rotate_token(hc_engine* engine);
+HC_API int hc_rotate_token(hc_engine* engine);
 
 // 現在の状態を JSON で返す（失敗時は NULL）：
 // {"serving":true,"port":8777,"server_id":"…","token":"…","active_sessions":1,
 //  "folders":[{"id":1,"name":"…","path":"…","online":true,"scanning":false,"video_count":12}]}
-char* hc_status_json(hc_engine* engine);
+HC_API char* hc_status_json(hc_engine* engine);
 
-void hc_free_string(char* s);
+HC_API void hc_free_string(char* s);
 
 #ifdef __cplusplus
 }

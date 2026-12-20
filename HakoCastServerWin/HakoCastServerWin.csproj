@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <AssemblyName>HakoCastServer</AssemblyName>
+    <RootNamespace>HakoCastServerWin</RootNamespace>
+    <Product>HakoCast Server</Product>
+    <Version>0.2</Version>
+    <Copyright>Copyright © 2026 JINDE</Copyright>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WPF の Fluent ThemeMode は実験的警告 WPF0001 を出すため抑制 -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- 配布物に .pdb を含めない -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app_icon.png" />
+  </ItemGroup>
+
+  <!-- ライセンス文書を出力フォルダへ同梱する -->
+  <ItemGroup>
+    <Content Include="Licenses\LICENSE.ffmpeg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Licenses\LICENSE.qrcoder" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\HakoCastCore\third_party\LICENSE.httplib" Link="Licenses\LICENSE.httplib" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\HakoCastCore\third_party\LICENSE.json" Link="Licenses\LICENSE.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- 同梱する .NET ランタイムのライセンス文書を、ランタイムのパッケージから取り出して加える -->
+  <Target Name="AddDotnetLicenses" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <DotnetRuntimePack Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <DotnetRuntimePackDir>@(DotnetRuntimePack->'%(PackageDirectory)')</DotnetRuntimePackDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(DotnetRuntimePackDir)\LICENSE.TXT" RelativePath="Licenses\LICENSE.dotnet" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(DotnetRuntimePackDir)\THIRD-PARTY-NOTICES.TXT" RelativePath="Licenses\NOTICES.dotnet" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>

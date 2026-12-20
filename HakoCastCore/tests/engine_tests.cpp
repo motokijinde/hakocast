@@ -1,8 +1,13 @@
-// CoreEngine・C API・画像生成のテスト。本物の ffmpeg / ffprobe と FSEvents を使う
+// CoreEngine・C API・画像生成のテスト。本物の ffmpeg / ffprobe とフォルダ監視を使う
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 
+#include <atomic>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -10,7 +15,10 @@
 
 #include "core_api.h"
 #include "engine/core_engine.hpp"
+#include "infra/crypto_token_generator.hpp"
+#include "infra/fsevents_watcher.hpp"
 #include "infra/process_spawner.hpp"
+#include "infra/utf8_path.hpp"
 
 extern "C" hc_engine* open_engine(const char* data, const char* cache, char** error);
 
@@ -34,8 +42,14 @@ fs::path g_samples;
 struct TempDir {
     fs::path path;
     TempDir() {
+#ifdef _WIN32
+        path = fs::temp_directory_path() / ("hakocast_engine_" + randomHex(6));
+        fs::create_directories(path);
+        path = fs::canonical(path);
+#else
         char t[] = "/tmp/hakocast_engine_XXXXXX";
         path = fs::canonical(mkdtemp(t));
+#endif
     }
     ~TempDir() {
         std::error_code ec;
@@ -55,13 +69,23 @@ void ffmpeg(std::vector<std::string> a) {
 }
 
 void makeSamples() {
+#ifdef _WIN32
+    const char* h264 = "h264_mf";
+#else
+    const char* h264 = "h264_videotoolbox";
+#endif
     // 明るさが時刻に比例する動画。1秒ごとにキーフレームがある
     ffmpeg({"-f", "lavfi", "-i", "color=black:s=320x180:r=24:d=65,format=yuv420p,geq=lum='16+3*T':cb=128:cr=128", "-f", "lavfi", "-i", "anullsrc=d=65",
-            "-c:v", "h264_videotoolbox", "-b:v", "1M", "-g", "24", "-c:a", "aac", g_samples / "ramp.mkv"});
-    ffmpeg({"-f", "lavfi", "-i", "testsrc2=s=1440x1080:r=24:d=3,setsar=4/3", "-c:v", "h264_videotoolbox", "-b:v", "2M", g_samples / "wide.mkv"});
+            "-c:v", h264, "-b:v", "1M", "-g", "24", "-c:a", "aac", pathToUtf8(g_samples / "ramp.mkv")});
+    ffmpeg({"-f", "lavfi", "-i", "testsrc2=s=1440x1080:r=24:d=3,setsar=4/3", "-c:v", h264, "-b:v", "2M", pathToUtf8(g_samples / "wide.mkv")});
+#ifdef _WIN32
+    ffmpeg({"-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=3,format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc",
+            "-c:v", "libvpx-vp9", "-profile:v", "2", "-b:v", "2M", pathToUtf8(g_samples / "hdr.mp4")});
+#else
     ffmpeg({"-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=3,format=p010le,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc",
-            "-c:v", "hevc_videotoolbox", "-profile:v", "main10", "-b:v", "4M", "-tag:v", "hvc1", g_samples / "hdr.mp4"});
-    ffmpeg({"-display_rotation", "90", "-i", g_samples / "hdr.mp4", "-c", "copy", g_samples / "portrait.mp4"});
+            "-c:v", "hevc_videotoolbox", "-profile:v", "main10", "-b:v", "4M", "-tag:v", "hvc1", pathToUtf8(g_samples / "hdr.mp4")});
+#endif
+    ffmpeg({"-display_rotation", "90", "-i", pathToUtf8(g_samples / "hdr.mp4"), "-c", "copy", pathToUtf8(g_samples / "portrait.mp4")});
 }
 
 struct Engine {
@@ -69,8 +93,8 @@ struct Engine {
     httplib::Client client;
     static EngineConfig config(const fs::path& dir) {
         EngineConfig c;
-        c.dataDir = dir / "data";
-        c.cacheDir = dir / "cache";
+        c.dataDir = pathToUtf8(dir / "data");
+        c.cacheDir = pathToUtf8(dir / "cache");
         c.host = "127.0.0.1";
         c.bonjour = false;
         c.scan = {300ms, 1s, 500ms};
@@ -103,7 +127,7 @@ struct Engine {
 };
 
 std::string imageSize(const fs::path& f) {
-    return runAndCapture({"ffprobe", "-v", "error", "-show_entries", "stream=width,height,sample_aspect_ratio", "-of", "csv=p=0", f}, 10s).value_or("");
+    return runAndCapture({"ffprobe", "-v", "error", "-show_entries", "stream=width,height,sample_aspect_ratio", "-of", "csv=p=0", pathToUtf8(f)}, 10s).value_or("");
 }
 
 void testAutomaticScan() {
@@ -112,8 +136,8 @@ void testAutomaticScan() {
     fs::create_directories(t.path / "b");
     fs::copy(g_samples / "ramp.mkv", t.path / "a/one.mkv");
     Engine e(t.path);
-    e.core.addFolder(t.path / "a");
-    auto b = e.core.addFolder(t.path / "b");
+    e.core.addFolder(pathToUtf8(t.path / "a"));
+    auto b = e.core.addFolder(pathToUtf8(t.path / "b"));
     CHECK(eventually([&] { return !e.find("one.mkv").is_null(); }));  // 書き込み直後でも、待ってから自動で登録される
 
     fs::copy(g_samples / "wide.mkv", t.path / "a/sub/two.mkv");
@@ -150,7 +174,7 @@ void testImages() {
     fs::create_directories(t.path / "v");
     for (auto f : {"ramp.mkv", "wide.mkv", "hdr.mp4", "portrait.mp4"}) fs::copy(g_samples / f, t.path / "v" / f);
     Engine e(t.path);
-    e.core.addFolder(t.path / "v");
+    e.core.addFolder(pathToUtf8(t.path / "v"));
     CHECK(eventually([&] { return !e.find("ramp.mkv").is_null() && !e.find("portrait.mp4").is_null(); }));
     auto url = [&](const char* f) { return "/api/videos/" + std::to_string(e.find(f)["id"].get<int>()); };
     auto file = t.path / "x.jpg";
@@ -173,8 +197,10 @@ void testImages() {
     CHECK(j["interval_sec"] == 10 && j["count"] == 7 && j["columns"] == 7 && j["tile_width"] == 160 && j["tile_height"] == 90);
     CHECK(imageSize(file).starts_with("1120,90"));
     for (int k = 0; k < 7; ++k) {
-        auto p = runAndCapture({"ffmpeg", "-v", "error", "-i", file, "-vf", "crop=100:50:" + std::to_string(k * 160 + 30) + ":20,scale=1:1,format=gray",
-                                "-f", "rawvideo", "-"}, 10s).value_or("");
+        auto p = runAndCapture({"ffmpeg", "-v", "error", "-i", pathToUtf8(file), "-vf",
+                                "crop=100:50:" + std::to_string(k * 160 + 30) + ":20,scale=1:1,format=gray", "-f", "rawvideo", "-"},
+                               10s)
+                     .value_or("");
         double expected = 30.0 * k * 255 / 219;  // k*10 秒の明るさ
         CHECK(p.size() == 1 && std::abs((unsigned char)p[0] - expected) < 3);
     }
@@ -222,7 +248,7 @@ void testSessionsAndToken() {
     fs::create_directories(t.path / "v");
     fs::copy(g_samples / "ramp.mkv", t.path / "v/ramp.mkv");
     Engine e(t.path);
-    e.core.addFolder(t.path / "v");
+    e.core.addFolder(pathToUtf8(t.path / "v"));
     CHECK(eventually([&] { return !e.find("ramp.mkv").is_null(); }));
     auto open = [&] { return json::parse(e.client.Post("/api/videos/1/sessions")->body)["stream_url"].get<std::string>(); };
     auto url = open();
@@ -249,26 +275,32 @@ void testLeftovers() {
     TempDir t;
     fs::create_directories(t.path / "cache/sessions/x");
     fs::create_directories(t.path / "other");
+#ifdef _WIN32
+    // Windows は Job Object で子プロセスを管理するため、残留セッションディレクトリの掃除のみ確認する
+    { Engine e(t.path); }
+    CHECK(!fs::exists(t.path / "cache/sessions/x"));
+#else
     auto spawn = [&](const fs::path& out) {
-        auto pid = spawnProcess({"ffmpeg", "-v", "error", "-re", "-f", "lavfi", "-i", "anullsrc", "-t", "100", out});
+        auto proc = spawnProcess({"ffmpeg", "-v", "error", "-re", "-f", "lavfi", "-i", "anullsrc", "-t", "100", pathToUtf8(out)});
         std::this_thread::sleep_for(500ms);
-        kill(pid, SIGSTOP);  // 先読みの制限で一時停止したまま残った状態
-        return pid;
+        proc.suspend();  // 先読みの制限で一時停止したまま残った状態
+        return proc;
     };
     auto ours = spawn(t.path / "cache/sessions/x/a.wav"), others = spawn(t.path / "other/a.wav");
     { Engine e(t.path); }
-    int status = 0;
-    CHECK(waitpid(ours, &status, WNOHANG) == ours && WIFSIGNALED(status));
-    CHECK(waitpid(others, &status, WNOHANG) == 0);  // 関係のない ffmpeg には触れない
-    kill(others, SIGKILL);
-    waitpid(others, nullptr, 0);
+    CHECK(ours.tryReap());
+    CHECK(!others.tryReap());  // 関係のない ffmpeg には触れない
+    others.terminate();
     CHECK(!fs::exists(t.path / "cache/sessions/x"));
+#endif
 }
 
 void testCApi() {
     TempDir t;
-    fs::create_directories(t.path / "動画");
-    auto data = (t.path / "data").string(), cache = (t.path / "cache").string();
+    auto videoDir = t.path / utf8ToPath("動画");
+    fs::create_directories(videoDir);
+    auto data = pathToUtf8(t.path / "data"), cache = pathToUtf8(t.path / "cache");
+    auto videoDirUtf8 = pathToUtf8(videoDir);
     char* error = nullptr;
     auto e = open_engine(data.c_str(), cache.c_str(), &error);
     CHECK(e && !error);
@@ -281,9 +313,9 @@ void testCApi() {
         return j;
     };
     CHECK(status()["serving"] == false && status()["token"].get<std::string>().size() == 64);
-    auto id = hc_add_folder(e, (t.path / "動画").c_str(), &error);
+    auto id = hc_add_folder(e, videoDirUtf8.c_str(), &error);
     CHECK(id > 0 && !error && status()["folders"][0]["name"] == "動画");
-    CHECK(hc_add_folder(e, (t.path / "動画").c_str(), &error) == -1 && std::string(error) == "すでに登録されています");
+    CHECK(hc_add_folder(e, videoDirUtf8.c_str(), &error) == -1 && std::string(error) == "すでに登録されています");
     hc_free_string(error);
     CHECK(hc_add_folder(e, "/nonexistent", nullptr) == -1);
     auto token = status()["token"];
@@ -317,25 +349,63 @@ void testHungProbe() {
     TempDir t;
     fs::create_directories(t.path / "videos");
     std::ofstream(t.path / "videos/a.mp4") << "x";
+    auto c = Engine::config(t.path);
+#ifdef _WIN32
+    auto script = t.path / "ffprobe.cmd";
+    std::ofstream(script) << "@echo off\r\ntype nul > \"" << pathToUtf8(t.path / "started") << "\"\r\nping -n 26 127.0.0.1 > nul\r\n";
+    c.ffprobe = pathToUtf8(script);
+#else
     std::ofstream(t.path / "ffprobe") << "#!/bin/sh\ntouch '" + (t.path / "started").string() + "'\nexec sleep 25\n";
     fs::permissions(t.path / "ffprobe", fs::perms::owner_all);
-    auto c = Engine::config(t.path);
-    c.ffprobe = t.path / "ffprobe";
+    c.ffprobe = pathToUtf8(t.path / "ffprobe");
+#endif
     auto started = [&] { return eventually([&] { return fs::exists(t.path / "started"); }); };
     auto begin = Clock::now();
     {
         CoreEngine e(c);
-        auto id = e.addFolder(t.path / "videos");
+        auto id = e.addFolder(pathToUtf8(t.path / "videos"));
         CHECK(started());
         begin = Clock::now();
         e.removeFolder(id);
         CHECK(Clock::now() - begin < 3s);
         fs::remove(t.path / "started");
-        e.addFolder(t.path / "videos");  // 中断したファイルは「解析できない」とみなさず、もう一度解析する
+        e.addFolder(pathToUtf8(t.path / "videos"));  // 中断したファイルは「解析できない」とみなさず、もう一度解析する
         CHECK(started());
         begin = Clock::now();
     }
     CHECK(Clock::now() - begin < 3s);
+}
+
+// 監視中のフォルダが消えても空回りせず、戻れば監視を再開する（外付けドライブの抜き差しに相当）
+void testWatcherReconnect() {
+    TempDir t;
+    auto dir = t.path / "drive", late = t.path / "late";
+    fs::create_directories(dir);
+    std::atomic<int> n{0};
+    FsEventsWatcher w([&](const std::string&) { ++n; });
+    w.watch({pathToUtf8(dir), pathToUtf8(late)});  // late は最初は存在しない
+    std::this_thread::sleep_for(1s);
+    fs::remove_all(dir);
+    CHECK(eventually([&] { return n > 0; }));
+#ifdef _WIN32
+    auto cpu = [] {
+        FILETIME c, e, k, u;
+        GetProcessTimes(GetCurrentProcess(), &c, &e, &k, &u);
+        return ((uint64_t(k.dwHighDateTime) << 32 | k.dwLowDateTime) + (uint64_t(u.dwHighDateTime) << 32 | u.dwLowDateTime)) / 10000;
+    };
+    auto before = cpu();
+    std::this_thread::sleep_for(2s);
+    CHECK(cpu() - before < 500);  // ミリ秒
+#endif
+    fs::create_directories(dir);
+    fs::create_directories(late);
+    std::this_thread::sleep_for(18s);  // 開き直す間隔（15秒）より長く待つ
+    for (auto& d : {dir, late}) {
+        int prev = n;
+        std::ofstream(d / "new.txt") << "x";
+        CHECK(eventually([&] { return n > prev; }));
+        std::this_thread::sleep_for(2s);  // 遅れて届く通知を次の確認に混ぜない
+    }
 }
 
 int main() {
@@ -343,7 +413,7 @@ int main() {
     g_samples = samples.path;
     try {
         makeSamples();
-        for (auto f : {testAutomaticScan, testImages, testTrimCache, testSessionsAndToken, testLeftovers, testCApi, testPortFallback, testHungProbe}) {
+        for (auto f : {testAutomaticScan, testWatcherReconnect, testImages, testTrimCache, testSessionsAndToken, testLeftovers, testCApi, testPortFallback, testHungProbe}) {
             try {
                 f();
             } catch (const std::exception& x) {

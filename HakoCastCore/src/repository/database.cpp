@@ -1,8 +1,10 @@
 #include "repository/database.hpp"
 
+#ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 
 #include <stdexcept>
 
@@ -24,11 +26,13 @@ std::string Statement::text(int c) const {
 }
 
 Database::Database(const std::string& path) {
+#ifndef _WIN32
     // トークンを含むため、本人だけが読める状態で作る（-wal / -shm も同じ権限になる）
     int fd = open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
     if (fd < 0) throw std::runtime_error("データベースを開けませんでした: " + path);
     fchmod(fd, 0600);
     close(fd);
+#endif
     if (sqlite3_open(path.c_str(), &db_) != SQLITE_OK) {
         std::string e = sqlite3_errmsg(db_);
         sqlite3_close(db_);

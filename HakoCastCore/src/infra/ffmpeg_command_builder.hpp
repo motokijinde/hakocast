@@ -41,7 +41,8 @@ std::vector<std::string> buildThumbnailCommand(const std::string& ffmpeg, const 
                                                const std::string& output);
 std::vector<std::string> buildSpriteCommand(const std::string& ffmpeg, const VideoDetail& v, const std::string& input,
                                             const std::string& output);
-std::vector<std::string> buildTranscodeCommand(const TranscodePlan& p, const std::string& dir, int startSegment);
+// hardware は Windows だけで使う。false なら読み込みも書き出しも CPU で行う
+std::vector<std::string> buildTranscodeCommand(const TranscodePlan& p, const std::string& dir, int startSegment, bool hardware = true);
 // テキスト字幕すべてを1回の読み込みで {dir}/{stream_index}.vtt に書き出す
 std::vector<std::string> buildSubtitleCommand(const std::string& ffmpeg, const std::string& input,
                                               const std::vector<int>& streams, const std::string& dir);

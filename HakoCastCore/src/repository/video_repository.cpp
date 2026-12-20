@@ -4,6 +4,7 @@
 #include <set>
 
 #include "infra/text_normalizer.hpp"
+#include "infra/utf8_path.hpp"
 #include "repository/history_repository.hpp"
 
 namespace {
@@ -25,9 +26,12 @@ std::vector<VideoSummary> readAll(Statement& s) {
     while (s.step()) r.push_back(readSummary(s));
     return r;
 }
-std::string parentOf(const std::string& rel) { return fs::path(rel).parent_path().string(); }
-std::string nameOf(const std::string& rel) { return fs::path(rel).filename().string(); }
-std::string stemOf(const std::string& name) { return fs::path(name).stem().string(); }
+std::string parentOf(const std::string& rel) {
+    auto u8 = utf8ToPath(rel).parent_path().generic_u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+std::string nameOf(const std::string& rel) { return pathToUtf8(utf8ToPath(rel).filename()); }
+std::string stemOf(const std::string& name) { return pathToUtf8(utf8ToPath(name).stem()); }
 std::string searchText(const std::string& title, const std::string& name) { return normalizeForSearch(title + "\n" + name); }
 }  // namespace
 

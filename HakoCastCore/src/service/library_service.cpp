@@ -1,13 +1,18 @@
 #include "service/library_service.hpp"
 
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <dirent.h>
 #include <sys/stat.h>
+#endif
 
 #include <algorithm>
 #include <filesystem>
 #include <set>
 
 #include "infra/path_guard.hpp"
+#include "infra/utf8_path.hpp"
 
 namespace fs = std::filesystem;
 
@@ -18,30 +23,50 @@ constexpr int64_t kKeepMissingSec = 30LL * 86400;
 bool isVideoFile(const std::string& name) {
     static const std::set<std::string> exts{".mkv", ".mp4", ".m4v", ".mov", ".avi", ".ts", ".m2ts", ".mts", ".wmv",
                                             ".webm", ".flv", ".mpg", ".mpeg", ".vob", ".ogm", ".asf", ".3gp"};
-    auto e = fs::path(name).extension().string();
-    std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return std::tolower(c); });
+    auto e = pathToUtf8(utf8ToPath(name).extension());
+    std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return exts.contains(e);
 }
+#ifdef _WIN32
+int64_t fileTimeToUnix(FILETIME ft) {
+    ULARGE_INTEGER u{};
+    u.LowPart = ft.dwLowDateTime;
+    u.HighPart = ft.dwHighDateTime;
+    constexpr uint64_t kEpochDiff = 116444736000000000ULL;
+    return u.QuadPart > kEpochDiff ? static_cast<int64_t>((u.QuadPart - kEpochDiff) / 10000000ULL) : 0;
+}
+#endif
 }  // namespace
 
 bool LibraryService::isOnline(const RootFolder& f) {
+#ifdef _WIN32
+    auto wpath = utf8ToPath(f.path).wstring();
+    HANDLE h = CreateFileW(wpath.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    CloseHandle(h);
+    return true;
+#else
     DIR* d = opendir(f.path.c_str());
     if (!d) return false;
     closedir(d);
     return true;
+#endif
 }
 
 int64_t LibraryService::addFolder(const std::string& path) {
     std::error_code ec;
-    auto p = fs::canonical(path, ec);
+    auto p = fs::canonical(utf8ToPath(path), ec);
     if (ec || !fs::is_directory(p, ec)) throw FolderError("フォルダが見つかりません");
     for (auto& f : folders_.all()) {
-        if (p == fs::path(f.path)) throw FolderError("すでに登録されています");
-        if (isInside(f.path, p)) throw FolderError("登録済みの「" + f.name + "」の中にあるフォルダです");
-        if (isInside(p, f.path)) throw FolderError("登録済みの「" + f.name + "」が、このフォルダの中にあります");
+        auto fp = utf8ToPath(f.path);
+        if (p == fp) throw FolderError("すでに登録されています");
+        if (isInside(fp, p)) throw FolderError("登録済みの「" + f.name + "」の中にあるフォルダです");
+        if (isInside(p, fp)) throw FolderError("登録済みの「" + f.name + "」が、このフォルダの中にあります");
     }
-    auto name = p.filename().string();
-    return folders_.add(p.string(), name.empty() ? p.string() : name, now_());
+    auto full = pathToUtf8(p);
+    auto name = pathToUtf8(p.filename());
+    return folders_.add(full, name.empty() ? full : name, now_());
 }
 
 void LibraryService::removeFolder(int64_t id) {
@@ -54,10 +79,18 @@ void LibraryService::removeFolder(int64_t id) {
 FileStatus LibraryService::checkFile(const VideoDetail& v) {
     auto f = folders_.find(v.summary.rootId);
     if (!f || !isOnline(*f)) return FileStatus::offline;
-    auto path = fs::path(f->path) / v.relativePath;
+    auto rootPath = utf8ToPath(f->path);
+    auto path = rootPath / utf8ToPath(v.relativePath);
+#ifdef _WIN32
+    DWORD attrs = GetFileAttributesW(path.wstring().c_str());
+    if (attrs != INVALID_FILE_ATTRIBUTES) return isInside(rootPath, path) ? FileStatus::ok : FileStatus::missing;
+    DWORD err = GetLastError();
+    if (err != ERROR_FILE_NOT_FOUND && err != ERROR_PATH_NOT_FOUND) return FileStatus::offline;
+#else
     struct stat st;
-    if (stat(path.c_str(), &st) == 0) return isInside(f->path, path) ? FileStatus::ok : FileStatus::missing;
+    if (stat(path.c_str(), &st) == 0) return isInside(rootPath, path) ? FileStatus::ok : FileStatus::missing;
     if (errno != ENOENT && errno != ENOTDIR) return FileStatus::offline;  // 権限や I/O の問題は消失とみなさない
+#endif
     if (!isOnline(*f)) return FileStatus::offline;  // 確認中に取り外された場合
     videos_.markMissing(v.summary.id, now_());
     return FileStatus::missing;
@@ -65,10 +98,42 @@ FileStatus LibraryService::checkFile(const VideoDetail& v) {
 
 std::string LibraryService::fullPath(const VideoDetail& v) {
     auto f = folders_.find(v.summary.rootId);
-    return f ? (fs::path(f->path) / v.relativePath).string() : "";
+    return f ? pathToUtf8(utf8ToPath(f->path) / utf8ToPath(v.relativePath)) : "";
 }
 
 bool LibraryService::walk(const std::string& root, const std::string& rel, Walk& out) {
+#ifdef _WIN32
+    auto dirPath = rel.empty() ? utf8ToPath(root) : utf8ToPath(root) / utf8ToPath(rel);
+    auto pattern = (dirPath / L"*").wstring();
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileExW(pattern.c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    std::vector<std::string> dirs;
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        // 隠しファイル・シンボリックリンク／ジャンクションは辿らない
+        if (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        auto name = pathToUtf8(fs::path(fd.cFileName));
+        if (name.starts_with('.')) continue;
+        auto r = rel.empty() ? name : rel + "/" + name;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            dirs.push_back(r);
+        } else if (isVideoFile(name)) {
+            int64_t size = (static_cast<int64_t>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
+            int64_t mtime = fileTimeToUnix(fd.ftLastWriteTime);
+            int64_t ctime = fileTimeToUnix(fd.ftCreationTime);
+            out.files[r] = {size, mtime, std::max(mtime, ctime)};
+        }
+    } while (FindNextFileW(h, &fd));
+    DWORD err = GetLastError();
+    FindClose(h);
+    if (err != ERROR_NO_MORE_FILES) return false;
+    for (auto& r : dirs) {
+        if (cancel_) return true;
+        if (!walk(root, r, out)) out.unreadable.push_back(r);
+    }
+    return true;
+#else
     DIR* d = opendir((rel.empty() ? root : root + "/" + rel).c_str());
     if (!d) return false;
     std::vector<std::string> dirs;
@@ -100,6 +165,7 @@ bool LibraryService::walk(const std::string& root, const std::string& rel, Walk&
         if (!walk(root, r, out)) out.unreadable.push_back(r);
     }
     return true;
+#endif
 }
 
 std::optional<MediaInfo> LibraryService::probe(const std::string& path, const Found& f) {

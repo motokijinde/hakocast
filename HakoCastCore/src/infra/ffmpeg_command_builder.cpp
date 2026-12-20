@@ -31,14 +31,20 @@ int TranscodePlan::videoBitrate() const {
 }
 int TranscodePlan::segmentCount() const { return std::max(1, (int)std::ceil((durationSec - 0.5) / kSegmentSec)); }
 
-std::vector<std::string> buildTranscodeCommand(const TranscodePlan& p, const std::string& dir, int start) {
+std::vector<std::string> buildTranscodeCommand(const TranscodePlan& p, const std::string& dir, int start,
+                                               [[maybe_unused]] bool hardware) {
     const auto t = std::to_string(start * kSegmentSec);
     const auto w = std::to_string(p.output.width), h = std::to_string(p.output.height);
     std::vector<std::string> a{p.ffmpeg, "-v", "error", "-nostdin"};
     auto add = [&](std::initializer_list<std::string> l) { a.insert(a.end(), l); };
 
+#ifdef _WIN32
+    if (hardware) add({"-hwaccel", "d3d11va"});  // GPU が対応していない形式は、ffmpeg が自動で CPU に切り替える
+    add({"-protocol_whitelist", "file"});
+#else
     if (p.isHdr) add({"-init_hw_device", "videotoolbox=vt", "-filter_hw_device", "vt"});
     add({"-hwaccel", "videotoolbox", "-protocol_whitelist", "file"});
+#endif
     if (start > 0) add({"-ss", t});  // AVI や FLV では、0 秒を指定すると先頭の数秒が欠けることがある
     add({"-i", p.input, "-output_ts_offset", t});
 
@@ -46,10 +52,16 @@ std::vector<std::string> buildTranscodeCommand(const TranscodePlan& p, const std
     auto chain = [&](const std::string& s) { f += (f.empty() ? "" : ",") + s; };
     if (p.isInterlaced) chain("bwdif=mode=send_frame");
     if (p.isHdr) {
+#ifdef _WIN32
+        if (p.output != p.source) chain("scale=" + w + ":" + h);
+        chain("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+              "zscale=t=bt709:m=bt709:r=tv,format=yuv420p");
+#else
         // 回転情報は CPU 側のフレームに適用されるため、その後で GPU へ送る（縦撮り HDR 対応）
         chain("format=p010le,hwupload,scale_vt=w=" + w + ":h=" + h +
               ":color_matrix=bt709:color_primaries=bt709:color_transfer=bt709");
         if (p.burnSubtitle) chain("hwdownload,format=p010le");
+#endif
     } else if (p.output != p.source) {
         chain("scale=" + w + ":" + h);
     }
@@ -66,8 +78,14 @@ std::vector<std::string> buildTranscodeCommand(const TranscodePlan& p, const std
                              // AAC の先頭に付く準備用データ（時刻が負）を除く。残すと、先頭から変換したときだけ全体が約 0.02 秒遅れる
                              "-bsf:a", "noise=drop=lt(pts\\,0)"});
 
+#ifdef _WIN32
+    add({"-c:v", "h264_mf", "-b:v", std::to_string(p.videoBitrate())});
+    if (hardware) add({"-hw_encoding", "1", "-pix_fmt", "nv12"});  // GPU のエンコーダは nv12 しか受け付けないことが多い
+    else add({"-pix_fmt", "yuv420p"});
+#else
     add({"-c:v", "h264_videotoolbox", "-profile:v", "high", "-b:v", std::to_string(p.videoBitrate())});
     if (!p.isHdr || p.burnSubtitle) add({"-pix_fmt", "yuv420p"});
+#endif
     const auto seg = std::to_string(kSegmentSec);
     add({"-force_key_frames", "expr:gte(t,n_forced*" + seg + ")", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
          "-f", "hls", "-hls_time", seg, "-hls_playlist_type", "vod", "-start_number", std::to_string(start),
@@ -90,10 +108,15 @@ std::vector<std::string> stillCommand(const std::string& ffmpeg, const VideoDeta
     auto add = [&](const std::vector<std::string>& l) { a.insert(a.end(), l.begin(), l.end()); };
     std::string pre;
     if (v.summary.isHdr) {
+#ifdef _WIN32
+        pre = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+              "zscale=t=bt709:m=bt709:r=tv,";
+#else
         add({"-init_hw_device", "videotoolbox=vt", "-filter_hw_device", "vt"});
         auto s = outputSize(v.summary.width, v.summary.height, Quality::p480);
         pre = "format=p010le,hwupload,scale_vt=w=" + std::to_string(s.width) + ":h=" + std::to_string(s.height) +
               ":color_matrix=bt709:color_primaries=bt709:color_transfer=bt709,hwdownload,format=p010le,";
+#endif
     }
     add({"-protocol_whitelist", "file"});
     add(inputOptions);

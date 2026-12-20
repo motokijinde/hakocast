@@ -1,7 +1,6 @@
 #pragma once
-#include <CoreServices/CoreServices.h>
-
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -14,8 +13,6 @@ public:
     void watch(const std::vector<std::string>& paths);  // 監視対象を置き換える
 
 private:
-    void stop();
-    Callback callback_;
-    dispatch_queue_t queue_;
-    FSEventStreamRef stream_ = nullptr;
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };

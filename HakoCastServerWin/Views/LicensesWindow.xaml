@@ -1,0 +1,49 @@
+<Window x:Class="HakoCastServerWin.Views.LicensesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="使用しているソフトウェア"
+        Width="560" Height="440"
+        MinWidth="440" MinHeight="300"
+        WindowStartupLocation="CenterOwner"
+        KeyDown="Window_KeyDown">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,16">
+        <ItemsControl x:Name="LicensesList">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Expander Margin="0,0,0,8"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <Grid Margin="4,4,8,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding Name}"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding LicenseType}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="12,0,0,0" />
+                            </Grid>
+                        </Expander.Header>
+                        <TextBox Style="{x:Null}"
+                                 Text="{Binding Text, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 Padding="4,4,4,8"
+                                 Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                 FontSize="12"
+                                 TextWrapping="Wrap" />
+                    </Expander>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </ScrollViewer>
+</Window>

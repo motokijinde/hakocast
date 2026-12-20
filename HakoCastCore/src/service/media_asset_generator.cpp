@@ -1,16 +1,18 @@
 #include "service/media_asset_generator.hpp"
 
-#include <sys/time.h>
-
 #include <algorithm>
 #include <cstdio>
 
 #include "infra/ffmpeg_command_builder.hpp"
 #include "infra/process_spawner.hpp"
+#include "infra/utf8_path.hpp"
 
 namespace fs = std::filesystem;
 
-void touchCache(const fs::path& p) { utimes(p.c_str(), nullptr); }
+void touchCache(const fs::path& p) {
+    std::error_code ec;
+    fs::last_write_time(p, fs::file_time_type::clock::now(), ec);
+}
 
 void trimCache(const std::vector<fs::path>& dirs, uint64_t maxBytes) {
     struct Entry {
@@ -115,10 +117,14 @@ void MediaAssetGenerator::generate(Job job) {
     auto [id, kind] = job;
     auto v = videos_.detail(id);
     if (!v || library_.checkFile(*v) != FileStatus::ok) return;
-    auto file = target(*v, kind), tmp = fs::path(file.string() + ".tmp");
+    auto file = target(*v, kind);
+    auto tmp = file;
+    tmp += ".tmp";
     if (fs::exists(file)) return;
     auto input = library_.fullPath(*v);
-    auto args = kind == AssetKind::sprite ? buildSpriteCommand(ffmpeg_, *v, input, tmp) : buildThumbnailCommand(ffmpeg_, *v, input, tmp);
+    auto tmpUtf8 = pathToUtf8(tmp);
+    auto args = kind == AssetKind::sprite ? buildSpriteCommand(ffmpeg_, *v, input, tmpUtf8)
+                                          : buildThumbnailCommand(ffmpeg_, *v, input, tmpUtf8);
     bool ok = runAndCapture(args, std::chrono::minutes(kind == AssetKind::sprite ? 30 : 2), [this] { return stopping_.load(); }, true).has_value();
     std::error_code ec;
     ok = ok && fs::file_size(tmp, ec) > 0 && !ec;
