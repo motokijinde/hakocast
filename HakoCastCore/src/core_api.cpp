@@ -53,6 +53,12 @@ void hc_remove_folder(hc_engine* e, int64_t id) {
 void hc_rescan(hc_engine* e, int64_t id) {
     guarded([&] { e->core.rescan(id); return 0; }, 0);
 }
+char* hc_open_pairing(hc_engine* e) {
+    return guarded([&] { return strdup(e->core.openPairing().c_str()); }, (char*)nullptr);
+}
+void hc_close_pairing(hc_engine* e) {
+    guarded([&] { e->core.closePairing(); return 0; }, 0);
+}
 int hc_rotate_token(hc_engine* e) {
     return guarded([&] { e->core.rotateToken(); return 0; }, -1);
 }
@@ -60,8 +66,9 @@ char* hc_status_json(hc_engine* e) {
     return guarded([&] {
         using nlohmann::json;
         auto s = e->core.status();
+        static const char* pairing[] = {"closed", "waiting", "paired", "locked", "expired"};
         json j{{"serving", s.serving}, {"port", s.port}, {"server_id", s.serverId}, {"token", s.token},
-               {"active_sessions", s.sessions}, {"folders", json::array()}};
+               {"pairing", pairing[static_cast<int>(s.pairing)]}, {"active_sessions", s.sessions}, {"folders", json::array()}};
         for (auto& f : s.folders)
             j["folders"].push_back({{"id", f.folder.id}, {"name", f.folder.name}, {"path", f.folder.path}, {"online", f.online},
                                     {"scanning", f.scanning}, {"video_count", f.videoCount}});

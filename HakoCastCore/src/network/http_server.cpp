@@ -1,12 +1,13 @@
 #include "network/http_server.hpp"
 
 #include <cstdio>
+#include <json.hpp>
 
 namespace {
 // アプリとサーバーは別々に更新されるため、片方だけ新しくても、通信できる間はそのまま使えるようにする。
 // kApiVersion：通信の内容を変えたら上げる。アプリ側の MediaApiClient.apiVersion と共通の番号
 // kMinAppVersion：これより古いアプリでは動かなくなる変更をしたときだけ上げる
-constexpr const char* kApiVersion = "1";
+constexpr const char* kApiVersion = "2";  // 2：TV 向けの番号でのペアリング（/api/pair）
 constexpr const char* kMinAppVersion = "1";
 }  // namespace
 
@@ -26,9 +27,9 @@ HttpServer::HttpServer(AuthMiddleware& auth, ApiController& api, HlsController& 
     });
     server_.set_read_timeout(10);
     server_.set_write_timeout(10);
-    // /stream/ 以外はすべてトークンを要求する（未定義のパスも含む）
+    // /stream/ と /api/pair 以外はすべてトークンを要求する（未定義のパスも含む）
     server_.set_pre_routing_handler([&auth](const httplib::Request& req, httplib::Response& res) {
-        if (req.path.starts_with("/stream/") || auth.authorize(req.get_header_value("Authorization")))
+        if (req.path.starts_with("/stream/") || (req.method == "POST" && req.path == "/api/pair") || auth.authorize(req.get_header_value("Authorization")))
             return httplib::Server::HandlerResponse::Unhandled;
         sendError(res, 401, "UNAUTHORIZED", "認証が必要です");
         return httplib::Server::HandlerResponse::Handled;
@@ -41,6 +42,21 @@ HttpServer::HttpServer(AuthMiddleware& auth, ApiController& api, HlsController& 
         } catch (...) {
         }
         sendError(res, 500, "INTERNAL", "サーバー内部でエラーが発生しました");
+    });
+    // {"code":"123456"} を受け取り、合っていれば {"server_id":…,"token":…} を返す
+    server_.Post("/api/pair", [&auth](const httplib::Request& req, httplib::Response& res) {
+        using nlohmann::json;
+        if (auth.pairing() != AuthMiddleware::Pairing::waiting)
+            return sendError(res, 403, "PAIRING_CLOSED", "PC で「TV とペアリング」を開いて、表示された番号を入力してください。");
+        auto body = json::parse(req.body, nullptr, false);
+        auto code = body.is_object() && body.contains("code") && body["code"].is_string() ? body["code"].get<std::string>() : "";
+        auto token = auth.redeem(code);
+        if (!token) {
+            if (auth.pairing() == AuthMiddleware::Pairing::locked)
+                return sendError(res, 403, "PAIRING_CLOSED", "番号を何度も間違えたため、この番号は使えなくなりました。PC で新しい番号を表示してください。");
+            return sendError(res, 403, "PAIRING_FAILED", "番号が違います。PC に表示した番号を確かめてください。");
+        }
+        res.set_content(json{{"server_id", auth.serverId()}, {"token", *token}}.dump(), "application/json");
     });
     api.registerRoutes(server_);
     hls.registerRoutes(server_);

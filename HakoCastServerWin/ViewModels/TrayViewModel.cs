@@ -212,6 +212,33 @@ public sealed class TrayViewModel
         NotifyChanged();
     }
 
+    /// <summary>TV 向けの番号を表示し直す。失敗したら null。</summary>
+    public async Task<string?> OpenTvPairingAsync()
+    {
+        string? code = null;
+        try
+        {
+            code = await _core.OpenPairingAsync();
+        }
+        catch
+        {
+        }
+        await RefreshAsync();
+        return code;
+    }
+
+    public async Task CloseTvPairingAsync()
+    {
+        try
+        {
+            await _core.ClosePairingAsync();
+        }
+        catch
+        {
+        }
+        await RefreshAsync();
+    }
+
     public string? PairingUrl(string host)
     {
         if (Status is not { Serving: true } s) return null;

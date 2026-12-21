@@ -46,8 +46,13 @@ HC_API void hc_rescan(hc_engine* engine, int64_t folder_id);  // 0 ならすべ�
 // トークンを再発行する。ペアリング済みの端末はすべて再ペアリングが必要になる。失敗時は -1
 HC_API int hc_rotate_token(hc_engine* engine);
 
-// 現在の状態を JSON で返す（失敗時は NULL）：
-// {"serving":true,"port":8777,"server_id":"…","token":"…","active_sessions":1,
+// TV 向けに、ペアリング用の6桁の番号を作って返す（失敗時は NULL）。番号は5分間、1回だけ使え、5回間違えると使えなくなる。
+// 前の番号は使えなくなる。番号を表示する画面を閉じたら hc_close_pairing を呼ぶ
+HC_API char* hc_open_pairing(hc_engine* engine);
+HC_API void hc_close_pairing(hc_engine* engine);
+
+// 現在の状態を JSON で返す（失敗時は NULL）。pairing は "closed"・"waiting"・"paired"・"locked"・"expired" のいずれか：
+// {"serving":true,"port":8777,"server_id":"…","token":"…","pairing":"closed","active_sessions":1,
 //  "folders":[{"id":1,"name":"…","path":"…","online":true,"scanning":false,"video_count":12}]}
 HC_API char* hc_status_json(hc_engine* engine);
 

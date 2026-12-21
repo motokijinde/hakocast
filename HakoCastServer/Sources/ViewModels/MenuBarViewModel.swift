@@ -143,6 +143,17 @@ final class MenuBarViewModel: ObservableObject {
         updateLaunchAtLogin()
     }
 
+    /// TV 向けの番号を表示し直す。失敗したら nil
+    func openTvPairing() async -> String? {
+        let code = try? await core.openPairing()
+        await refresh()
+        return code
+    }
+    func closeTvPairing() async {
+        try? await core.closePairing()
+        await refresh()
+    }
+
     /// ペアリング用の URL。配信中だけ作れる
     func pairingURL(host: String) -> String? {
         guard let s = status, s.serving else { return nil }

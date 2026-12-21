@@ -41,6 +41,12 @@ internal static class CoreApi
     internal static extern int hc_rotate_token(IntPtr engine);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr hc_open_pairing(IntPtr engine);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void hc_close_pairing(IntPtr engine);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern IntPtr hc_status_json(IntPtr engine);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]

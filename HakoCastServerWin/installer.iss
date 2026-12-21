@@ -13,7 +13,7 @@
   #define FfmpegDir "FFmpeg\" + Arch
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.2"
+  #define AppVersion "0.3"
 #endif
 
 [Setup]

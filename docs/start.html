@@ -26,13 +26,13 @@
 <div class="card pixel c-gray"><h2>🧰 用意するもの</h2>
 <ul>
 <li>動画を保存した PC</li>
-<li>iPhone または iPad</li>
-<li>Wi-Fi（PC は、同じルーターに有線でつないでも使えます）</li>
-<li>PC 用と iPhone・iPad 用のアプリ</li>
+<li>iPhone・iPad・Android TV のいずれか</li>
+<li>家の Wi-Fi などのネットワーク（PC と同じネットワークにつないで使います）</li>
+<li>PC 用と、iPhone・iPad・Android TV 用のアプリ</li>
 </ul>
 </div>
 <div class="card pixel c-sky"><h2>💻 PC 用アプリ：HakoCast Server</h2>
-<p id="download">PC の動画を、iPhone・iPad に配信するアプリです。</p>
+<p id="download">PC の動画を、iPhone・iPad・Android TV に配信するアプリです。</p>
 <p><a class="btn dl" href="https://github.com/motokijinde/hakocast/releases/latest">⬇️ Mac 版・Windows 版をダウンロード</a></p>
 <ul>
 <li>Mac 版：Apple シリコン、macOS 13 以降</li>
@@ -47,16 +47,23 @@
 <li>iOS / iPadOS 15 以降</li>
 </ul>
 </div>
+<div class="card pixel c-purple"><h2>📺 Android TV 用アプリ：HakoCast</h2>
+<p>配信された動画を、テレビで再生するアプリです。Google Play ストアには出していません。USB メモリを使ってインストールしてください（<a href="start.html#tv">手順</a>）。</p>
+<p><a class="btn dl" href="https://github.com/motokijinde/hakocast/releases/latest">⬇️ Android TV 版をダウンロード</a></p>
+<ul>
+<li>Android TV 9 以降</li>
+</ul>
+</div>
 <div class="card pixel c-pink"><h2>💻 1. PC で HakoCast Server を起動する</h2>
 <p>HakoCast Server を起動し、メニューの <span class="tag">配信</span> をオンにしてください。Mac はメニューバー、Windows はタスクトレイの箱のアイコンをクリックするとメニューが開きます。</p>
 <p class="tip">Windows で、ネットワークへのアクセスを許可するか確認する画面が表示された場合は、許可してください。</p>
 <h3>Mac 版の画面</h3>
 <div class="shots">
-<figure class="mac"><img src="images/mac-menu.webp" alt="Mac 版 HakoCast Server のメニュー" width="293" height="294"></figure>
+<figure class="mac"><img src="images/mac-menu.webp" alt="Mac 版 HakoCast Server のメニュー" width="293" height="318"></figure>
 </div>
 <h3>Windows 版の画面</h3>
 <div class="shots">
-<figure class="mac"><img src="images/win-menu.webp" alt="Windows 版 HakoCast Server のメニュー" width="222" height="248"></figure>
+<figure class="mac"><img src="images/win-menu.webp" alt="Windows 版 HakoCast Server のメニュー" width="222" height="270"></figure>
 </div>
 </div>
 <div class="card pixel c-pink"><h2>💻 2. PC で動画のフォルダを追加する</h2>
@@ -99,6 +106,53 @@
 <figure><img src="images/iphone-home.webp" alt="動画が並んだ iPhone のホーム画面" width="220" height="478"></figure>
 </div>
 <p class="tip">PC のメニューで <span class="tag">ログイン時に自動で起動</span>（Windows 版は <span class="tag">サインイン時に自動で起動</span>）をオンにすると、HakoCast Server が自動で起動します。</p>
+</div>
+<div class="card pixel c-purple"><h2>📺 3. Android TV とペアリングする</h2>
+<h3 id="tv">インストールする</h3>
+<ol>
+<li>PC で Android TV 版（<code>HakoCast-TV-0.3.apk</code> など、バージョンの付いた APK）をダウンロードし、USB メモリにコピーしてください。</li>
+<li>テレビの Google Play ストアで、USB メモリのファイルを開けるファイル管理アプリ（「File Commander」など）をインストールしてください。</li>
+<li>USB メモリをテレビにつなぎ、ファイル管理アプリで、コピーした APK を開いてください。</li>
+<li>提供元不明のアプリのインストールを許可するか確認する画面が表示された場合は、ファイル管理アプリに許可してから、もう一度 APK を開いてください。</li>
+</ol>
+<p class="tip">Google Play プロテクトの確認画面が表示された場合は、画面の案内に従ってインストールを続けてください。</p>
+<h3>ペアリングする</h3>
+<ol>
+<li>PC のメニューで <span class="tag">TV とペアリング…</span> を選択し、6 桁の番号を表示してください。</li>
+<li>テレビで HakoCast を開き、一覧から PC を選択してください。</li>
+<li>PC に表示されている番号を、リモコンで入力してください。</li>
+</ol>
+<div class="shots">
+<figure><img src="images/tv-list.webp" alt="テレビの HakoCast に、同じ Wi-Fi の PC が並んでいる画面" width="400" height="225"></figure>
+<figure><img src="images/tv-code.webp" alt="PC に表示された番号を入力する画面" width="400" height="225"></figure>
+</div>
+<p class="tip">番号の有効期限は 5 分です。期限が切れた場合は、PC で <span class="tag">新しい番号を表示</span> を選択してください。</p>
+<h3>Mac 版の画面</h3>
+<div class="shots">
+<figure class="mac"><img src="images/mac-tv.webp" alt="Mac 版に表示した TV 用の番号（サンプル）" width="400" height="272"><figcaption style="max-width: 400px">PC の名前と番号はサンプルです。</figcaption></figure>
+</div>
+<h3>Windows 版の画面</h3>
+<div class="shots">
+<figure class="mac"><img src="images/win-tv.webp" alt="Windows 版に表示した TV 用の番号（サンプル）" width="394" height="270"><figcaption style="max-width: 394px">PC の名前と番号はサンプルです。</figcaption></figure>
+</div>
+</div>
+<div class="card pixel c-purple"><h2>📺 4. Android TV で再生する</h2>
+<p>見たい動画を選んで決定ボタンを押すと、再生が始まります！🎉 次回からは、ペアリングなしで再生できます。</p>
+<div class="shots">
+<figure><img src="images/tv-home.webp" alt="テレビの HakoCast のホーム画面。続きから再生する動画と、最近追加した動画が並んでいる" width="640" height="360"></figure>
+</div>
+<h3>リモコンでの操作</h3>
+<div class="table"><table>
+<tr><th>ボタン</th><th>動作</th></tr>
+<tr><td>決定</td><td>一時停止・再生</td></tr>
+<tr><td>左右</td><td>10 秒戻る・進む。押し続けると、移動する時間が長くなります。移動先の場面の画像も表示されます</td></tr>
+<tr><td>上下</td><td>操作ボタンを表示します。画質・音声・字幕の変更や、次の動画への移動ができます</td></tr>
+<tr><td>戻る</td><td>操作ボタンを消します。もう一度押すと、再生を終了します</td></tr>
+</table></div>
+<div class="shots">
+<figure><img src="images/tv-player.webp" alt="操作ボタンを表示した、テレビの再生画面" width="640" height="360"></figure>
+</div>
+<p>見終わると、同じフォルダ内の次の動画を自動で再生します。再生速度の変更、リピート再生、バックグラウンド再生には対応していません。</p>
 </div>
 </main>
 

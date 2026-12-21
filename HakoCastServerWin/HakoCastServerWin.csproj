@@ -12,7 +12,7 @@
     <AssemblyName>HakoCastServer</AssemblyName>
     <RootNamespace>HakoCastServerWin</RootNamespace>
     <Product>HakoCast Server</Product>
-    <Version>0.2</Version>
+    <Version>0.3</Version>
     <Copyright>Copyright © 2026 JINDE</Copyright>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

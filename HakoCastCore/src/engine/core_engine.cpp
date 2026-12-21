@@ -124,6 +124,7 @@ EngineStatus CoreEngine::status() {
     }
     s.serverId = auth_.serverId();
     s.token = auth_.token();
+    s.pairing = auth_.pairing();
     s.sessions = sessions_.activeCount();
     auto scanning = scheduler_.scanning();
     for (auto& f : folders_.all())

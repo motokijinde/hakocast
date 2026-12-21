@@ -19,6 +19,11 @@ struct HakoCastServerApp: App {
         }
         .windowResizability(.contentSize)
 
+        Window("TV とペアリング", id: WindowID.tvPairing) {
+            TvPairingView().environmentObject(model)
+        }
+        .windowResizability(.contentSize)
+
         Window("動画フォルダ", id: WindowID.folders) {
             FolderSettingsView().environmentObject(model)
         }
@@ -32,6 +37,7 @@ struct HakoCastServerApp: App {
 
 enum WindowID {
     static let pairing = "pairing"
+    static let tvPairing = "tvPairing"
     static let folders = "folders"
     static let about = "about"
 }

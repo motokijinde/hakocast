@@ -26,6 +26,7 @@ struct EngineStatus {
     bool serving;
     int port;
     std::string serverId, token;
+    AuthMiddleware::Pairing pairing;
     int sessions;  // 直近に通信のあった再生
     std::vector<Folder> folders;
 };
@@ -42,6 +43,8 @@ public:
     void removeFolder(int64_t id);
     void rescan(int64_t id);  // 0 ならすべて
     std::string rotateToken();
+    std::string openPairing() { return auth_.openPairing(); }  // TV 向けの6桁の番号
+    void closePairing() { auth_.closePairing(); }
     EngineStatus status();
 
 private:

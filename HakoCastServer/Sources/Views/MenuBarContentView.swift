@@ -18,6 +18,7 @@ struct MenuBarContentView: View {
                 Text("\(status.activeSessions)台で視聴中")
             }
             Button("QR コードでペアリング…") { show(WindowID.pairing) }
+            Button("TV とペアリング…") { show(WindowID.tvPairing) }
             Divider()
             Button("フォルダを追加…") { model.chooseFolders() }
             Button("フォルダを管理…") { show(WindowID.folders) }

@@ -13,6 +13,7 @@ struct CoreStatus: Decodable, Equatable {
     let port: Int
     let serverId: String
     let token: String
+    let pairing: String  // TV 向けの番号："closed"・"waiting"・"paired"・"locked"・"expired"
     let activeSessions: Int
     let folders: [Folder]
 }
@@ -76,6 +77,15 @@ final class CoreEngineBridge: @unchecked Sendable {
             if hc_rotate_token($0) != 0 { throw CoreError(errorDescription: "ペアリングを解除できませんでした") }
         }
     }
+
+    /// TV 向けの6桁の番号を作る。前の番号は使えなくなる
+    func openPairing() async throws -> String {
+        try await withEngine {
+            guard let code = Self.take(hc_open_pairing($0)) else { throw CoreError(errorDescription: "番号を作れませんでした") }
+            return code
+        }
+    }
+    func closePairing() async throws { try await withEngine { hc_close_pairing($0) } }
 
     func status() async throws -> CoreStatus {
         try await withEngine {

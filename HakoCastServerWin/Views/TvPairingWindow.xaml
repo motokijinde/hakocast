@@ -1,0 +1,37 @@
+<Window x:Class="HakoCastServerWin.Views.TvPairingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TV とペアリング"
+        Width="410"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen">
+    <!-- 2つの画面を重ね、見えないほうも場所を取っておく。ウィンドウの大きさが変わると、描き直されない部分が残るため -->
+    <Grid Margin="24" HorizontalAlignment="Center">
+        <StackPanel x:Name="CodePanel" HorizontalAlignment="Center">
+            <TextBlock x:Name="CodeGuide"
+                       FontSize="14" FontWeight="SemiBold"
+                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,12" />
+            <TextBox x:Name="CodeText"
+                     IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                     FontFamily="Consolas" FontSize="52" FontWeight="SemiBold"
+                     HorizontalAlignment="Center" TextAlignment="Center" Margin="0,0,0,8" />
+            <TextBlock x:Name="RemainingText"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       TextAlignment="Center" Margin="0,0,0,12" />
+            <TextBlock Text="PC と TV を同じ Wi-Fi に接続してください。この番号を入力した人は、登録したフォルダーの動画をすべて視聴できます。"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
+                       TextAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel x:Name="MessagePanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden">
+            <TextBlock x:Name="MessageTitle"
+                       FontSize="14" FontWeight="SemiBold"
+                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,14" />
+            <Button x:Name="ActionButton"
+                    Padding="18,7"
+                    HorizontalAlignment="Center"
+                    Click="ActionButton_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

@@ -17,6 +17,7 @@ public sealed record CoreStatus(
     [property: JsonPropertyName("port")] int Port,
     [property: JsonPropertyName("server_id")] string ServerId,
     [property: JsonPropertyName("token")] string Token,
+    [property: JsonPropertyName("pairing")] string Pairing,  // TV 向けの番号："closed"・"waiting"・"paired"・"locked"・"expired"
     [property: JsonPropertyName("active_sessions")] int ActiveSessions,
     [property: JsonPropertyName("folders")] IReadOnlyList<CoreFolder> Folders)
 {
@@ -24,7 +25,7 @@ public sealed record CoreStatus(
     {
         if (other is null) return false;
         if (Serving != other.Serving || Port != other.Port || ServerId != other.ServerId ||
-            Token != other.Token || ActiveSessions != other.ActiveSessions ||
+            Token != other.Token || Pairing != other.Pairing || ActiveSessions != other.ActiveSessions ||
             Folders.Count != other.Folders.Count)
         {
             return false;
@@ -149,6 +150,17 @@ public sealed class CoreEngineBridge
         {
             if (CoreApi.hc_rotate_token(e) != 0)
                 throw new CoreException("ペアリングを解除できませんでした");
+            return true;
+        });
+
+    /// <summary>TV 向けの6桁の番号を作る。前の番号は使えなくなる。</summary>
+    public Task<string> OpenPairingAsync() =>
+        WithEngineAsync(e => CoreApi.TakeString(CoreApi.hc_open_pairing(e)) ?? throw new CoreException("番号を作れませんでした"));
+
+    public Task ClosePairingAsync() =>
+        WithEngineAsync(e =>
+        {
+            CoreApi.hc_close_pairing(e);
             return true;
         });
 

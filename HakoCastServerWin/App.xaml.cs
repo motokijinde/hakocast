@@ -18,6 +18,7 @@ public partial class App : System.Windows.Application
     private Icon? _stoppedIcon;
     private FolderSettingsWindow? _folderWindow;
     private QrPairingWindow? _pairingWindow;
+    private TvPairingWindow? _tvPairingWindow;
     private AboutWindow? _aboutWindow;
     private bool _exiting;
 
@@ -105,6 +106,10 @@ public partial class App : System.Windows.Application
             var qrItem = new Forms.ToolStripMenuItem("QR コードでペアリング…");
             qrItem.Click += (_, _) => ShowSingleWindow(ref _pairingWindow, () => new QrPairingWindow(_model));
             _menu.Items.Add(qrItem);
+
+            var tvItem = new Forms.ToolStripMenuItem("TV とペアリング…");
+            tvItem.Click += (_, _) => ShowSingleWindow(ref _tvPairingWindow, () => new TvPairingWindow(_model));
+            _menu.Items.Add(tvItem);
 
             _menu.Items.Add(new Forms.ToolStripSeparator());
 

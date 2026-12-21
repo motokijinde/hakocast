@@ -1,5 +1,6 @@
 // 動作確認用。Mac アプリの普段のデータに触れずに、コアだけを動かす。
-// 使い方: hakocast_dev --data フォルダ [--port N] [--idle 秒] [--lan] 動画フォルダ...
+// 使い方: hakocast_dev --data フォルダ [--port N] [--idle 秒] [--lan] [--pair] 動画フォルダ...
+// --pair：TV 向けのペアリングの番号を表示する
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -24,6 +25,7 @@ int main(int argc, char** argv) {
     config.host = "127.0.0.1";
     config.bonjour = false;
     int port = 8777;
+    bool pair = false;
     std::vector<std::string> paths;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -33,10 +35,11 @@ int main(int argc, char** argv) {
         else if (a == "--lan") {
             config.host = "0.0.0.0";
             config.bonjour = true;
-        } else paths.push_back(a);
+        } else if (a == "--pair") pair = true;
+        else paths.push_back(a);
     }
     if (config.dataDir.empty()) {
-        fprintf(stderr, "使い方: hakocast_dev --data フォルダ [--port N] [--idle 秒] [--lan] 動画フォルダ...\n");
+        fprintf(stderr, "使い方: hakocast_dev --data フォルダ [--port N] [--idle 秒] [--lan] [--pair] 動画フォルダ...\n");
         return 2;
     }
     config.cacheDir = config.dataDir + "/cache";
@@ -62,6 +65,7 @@ int main(int argc, char** argv) {
         }
         if ((port = engine.start(port)) < 0) throw std::runtime_error("ポートを使用できません");
         printf("待受 %s:%d\nトークン %s\n", config.host.c_str(), port, engine.status().token.c_str());
+        if (pair) printf("ペアリングの番号 %s（5分間有効）\n", engine.openPairing().c_str());
         fflush(stdout);
 #ifdef _WIN32
         WaitForSingleObject(g_stopEvent, INFINITE);

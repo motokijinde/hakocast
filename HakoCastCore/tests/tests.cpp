@@ -7,11 +7,13 @@
 #include <unistd.h>
 #endif
 
+#include <algorithm>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <json.hpp>
+#include <thread>
 
 #include "infra/crypto_token_generator.hpp"
 #include "infra/ffprobe_runner.hpp"
@@ -388,7 +390,7 @@ void testHttpApi() {
     CHECK(c.Get("/api/home")->status == 401);
     CHECK(c.Get("/unknown")->status == 401);
     auto denied = c.Get("/api/home");  // 認証できなくても、アプリが版の違いを判断できる
-    CHECK(denied->get_header_value("X-HakoCast-Api") == "1" && denied->get_header_value("X-HakoCast-Min-App") == "1");
+    CHECK(denied->get_header_value("X-HakoCast-Api") == "2" && denied->get_header_value("X-HakoCast-Min-App") == "1");
     CHECK(c.Get("/api/home?token=" + auth.token())->status == 401);  // URL のトークンは受け付けない
     c.set_default_headers({{"Authorization", "Bearer " + auth.token()}});
     CHECK(c.Get("/unknown")->status == 404);
@@ -429,10 +431,68 @@ void testHttpApi() {
     CHECK(AuthMiddleware(*e.settings).token() == auth.token() && auth.token() != old);
 }
 
+void testPairing() {
+    Env e;
+    AuthMiddleware auth(*e.settings);
+    using P = AuthMiddleware::Pairing;
+    CHECK(auth.pairing() == P::closed && !auth.redeem(""));
+
+    // 番号は6桁の数字で、開き直すと変わる
+    auto code = auth.openPairing();
+    CHECK(code.size() == 6 && std::all_of(code.begin(), code.end(), [](char c) { return c >= '0' && c <= '9'; }));
+    CHECK(auth.pairing() == P::waiting);
+    auto wrong = std::string(code == "000000" ? "000001" : "000000");
+    CHECK(!auth.redeem(wrong) && !auth.redeem(code + "0") && !auth.redeem(code.substr(0, 5)) && auth.pairing() == P::waiting);
+    CHECK(auth.redeem(code) == auth.token() && auth.pairing() == P::paired);
+    CHECK(!auth.redeem(code));  // 1回だけ
+
+    // 5回間違えると、正しい番号でも使えない
+    code = auth.openPairing();
+    wrong = code == "000000" ? "000001" : "000000";
+    for (int i = 0; i < AuthMiddleware::kPairingAttempts; ++i) CHECK(!auth.redeem(wrong));
+    CHECK(auth.pairing() == P::locked && !auth.redeem(code));
+
+    // 期限切れと、画面を閉じたとき
+    code = auth.openPairing(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(std::chrono::milliseconds(80));
+    CHECK(auth.pairing() == P::expired && !auth.redeem(code));
+    code = auth.openPairing();
+    auth.closePairing();
+    CHECK(auth.pairing() == P::closed && !auth.redeem(code));
+
+    // HTTP：トークンなしで呼べる
+    StreamConfig config;
+    config.cacheDir = e.dir / "cache";
+    StreamSessionManager sessions(config);
+    MediaAssetGenerator assets(*e.videos, *e.lib, e.dir / "cache", "ffmpeg");
+    ApiController api(*e.folders, *e.videos, *e.history, *e.lib, sessions, assets, e.now);
+    HlsController hls(sessions);
+    HttpServer server(auth, api, hls);
+    int port = server.start("127.0.0.1", 0);
+    httplib::Client c("127.0.0.1", port);
+    auto pair = [&](const std::string& body) { return c.Post("/api/pair", body, "application/json"); };
+    auto errorCode = [](const httplib::Result& r) { return json::parse(r->body)["error"]["code"]; };
+    auto r = pair(R"({"code":"123456"})");
+    CHECK(r->status == 403 && errorCode(r) == "PAIRING_CLOSED");
+    code = auth.openPairing();
+    wrong = code == "000000" ? "000001" : "000000";
+    for (auto bad : {std::string(""), std::string("{"), std::string(R"({"code":123456})"), R"({"code":")" + wrong + R"("})"}) {
+        r = pair(bad);
+        CHECK(r->status == 403 && errorCode(r) == "PAIRING_FAILED");
+    }
+    r = pair(R"({"code":")" + code + R"("})");
+    CHECK(r->status == 200);
+    auto j = json::parse(r->body);
+    CHECK(j["token"] == auth.token() && j["server_id"] == auth.serverId());
+    r = pair(R"({"code":")" + code + R"("})");
+    CHECK(r->status == 403 && errorCode(r) == "PAIRING_CLOSED");
+    CHECK(c.Get("/api/pair")->status == 401);  // POST 以外は通常どおり認証が必要
+}
+
 int main() {
     for (auto t : {testDatabase, testFolders, testScanBasics, testWritingFileIsPending, testOfflineKeepsEverything,
                    testMissingRestoreAndPurge, testMoveKeepsHistory, testAmbiguousMoveIsNotGuessed,
-                   testUnreadableSubfolder, testBrowseAndSearch, testCompletion, testInfra, testHttpApi}) {
+                   testUnreadableSubfolder, testBrowseAndSearch, testCompletion, testInfra, testHttpApi, testPairing}) {
         try {
             t();
         } catch (const std::exception& x) {
